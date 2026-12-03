@@ -159,3 +159,47 @@ resource "cloudflare_workers_script_subdomain" "leak_alert" {
   enabled          = false
   previews_enabled = false
 }
+
+# valorant-mail - Email Worker behind valorant@relay.m1sk9.dev
+#
+# Why a subdomain: the apex MX is Proton Mail, and Email Routing only works where
+# Cloudflare is the MX. relay.m1sk9.dev gets its own MX/SPF records and leaves
+# the apex untouched.
+#
+# Why a Worker rather than a plain forward rule: a rule forwards everything to
+# every destination, while the Worker sends the friend only Riot Games mail
+# (From domain plus DMARC pass) and everything else to the owner alone. Rejecting
+# non-matching mail instead would lose a password-reset mail if Riot ever changes
+# its sender domain.
+#
+# Destination addresses are account-level and must be verified by their owner
+# before forward() succeeds; the friend has to click the link Cloudflare mails.
+resource "cloudflare_workers_script" "valorant_mail" {
+  account_id         = local.cloudflare_account_id
+  script_name        = "valorant-mail"
+  content_file       = "${path.module}/workers/valorant-mail.js"
+  content_sha256     = filesha256("${path.module}/workers/valorant-mail.js")
+  main_module        = "valorant-mail.js"
+  compatibility_date = "2026-10-01"
+
+  bindings = [
+    {
+      name = "ME_ADDRESS"
+      type = "plain_text"
+      text = cloudflare_email_routing_address.me.email
+    },
+    {
+      name = "FRIEND_ADDRESS"
+      type = "secret_text"
+      text = var.valorant_friend_email
+    },
+  ]
+}
+
+# Email handler only — disable the workers.dev subdomain exposure.
+resource "cloudflare_workers_script_subdomain" "valorant_mail" {
+  account_id       = local.cloudflare_account_id
+  script_name      = cloudflare_workers_script.valorant_mail.script_name
+  enabled          = false
+  previews_enabled = false
+}

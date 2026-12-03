@@ -38,3 +38,12 @@ variable "leak_alert_discord_webhook_url" {
   type        = string
   sensitive   = true
 }
+
+# Not ephemeral for the same reason as the leak_alert variables: the value is
+# written into a Worker secret binding and an email_routing_address, both stored
+# in state.
+variable "valorant_friend_email" {
+  description = "Friend's email address that valorant@relay.m1sk9.dev forwards Riot Games mail to"
+  type        = string
+  sensitive   = true
+}
