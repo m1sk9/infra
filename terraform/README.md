@@ -12,6 +12,7 @@ State は [HCP Terraform](https://app.terraform.io/) で管理しています (o
 | [`cloudflare_tunnel.tf`](./cloudflare_tunnel.tf) | k3s クラスタ向けの Cloudflare Tunnel (`argocd.m1sk9.dev`，`grafana.m1sk9.dev`) |
 | [`cloudflare_access.tf`](./cloudflare_access.tf) | Zero Trust Access (GitHub / Passkeys IdP，ArgoCD / Grafana の Access と OIDC，monitor 用と Grafana MCP 用の service token) |
 | [`cloudflare_worker.tf`](./cloudflare_worker.tf) | Workers とそのカスタムドメイン・ルート．スクリプト本体は [`workers/`](./workers) にあります |
+| [`cloudflare_email_routing.tf`](./cloudflare_email_routing.tf) | Email Routing (`relay.m1sk9.dev` のみ)．apex の MX は Proton Mail のままです |
 | [`cloudflare_r2_bucket.tf`](./cloudflare_r2_bucket.tf) | R2 バケット (restic バックアップ用) |
 | [`cloudflare_ruleset.tf`](./cloudflare_ruleset.tf) | WAF カスタムルール |
 | [`cloudflare_zone_setting.tf`](./cloudflare_zone_setting.tf) | ゾーン設定 (SSL，HSTS，最小 TLS バージョンなど) |
@@ -42,6 +43,13 @@ terraform plan
 ```
 
 `variables.tf` の変数 (API トークンなど) は HCP Terraform の workspace に設定しています．
+
+## valorant@relay.m1sk9.dev
+
+Email Worker (`valorant-mail`) が `me@m1sk9.dev` と友人のアドレスへ転送します．送信元ドメインが `mail.accounts.riotgames.com` で，かつ Cloudflare の DMARC 検証が pass のメールだけを友人にも転送し，それ以外は `me@m1sk9.dev` のみに転送します．
+
+- 友人のアドレスは非公開のため，HCP Terraform の workspace に sensitive 変数 `valorant_friend_email` として設定します．
+- 転送先アドレスは Cloudflare からの確認メールで認証が必要です．友人が認証するまで転送されません．
 
 ## 他ディレクトリとの受け渡し
 
