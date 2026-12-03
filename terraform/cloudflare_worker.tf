@@ -163,8 +163,8 @@ resource "cloudflare_workers_script_subdomain" "leak_alert" {
 # valorant-mail - Email Worker behind valorant@relay.m1sk9.dev
 #
 # Why a subdomain: the apex MX is Proton Mail, and Email Routing only works where
-# Cloudflare is the MX. relay.m1sk9.dev gets its own MX/SPF records and leaves
-# the apex untouched.
+# Cloudflare is the MX. relay.m1sk9.dev gets its own MX/SPF records (enabled in
+# the dashboard, see cloudflare_email_routing.tf) and leaves the apex untouched.
 #
 # Why a Worker rather than a plain forward rule: a rule forwards everything to
 # every destination, while the Worker sends the friend only Riot Games mail
