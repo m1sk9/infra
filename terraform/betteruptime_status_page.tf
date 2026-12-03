@@ -16,10 +16,8 @@
 # history, min_incident_length, hide_from_search_engines, navigation_links and
 # even published. Those are configured in the dashboard — including flipping the
 # page to published, which is why this resource cannot do it. Leaving them out of
-# the configuration keeps Terraform from writing them, so the manual values
-# survive — except navigation_links, a nested block the provider reads back as
-# state and plans to delete when it is absent, hence the ignore_changes below.
-# subscribable is billed, so it stays off entirely.
+# the configuration means Terraform does not diff against them, so the manual
+# values survive. subscribable is billed, so it stays off entirely.
 #
 # The Personalization block (design / theme / layout) is writable through the API
 # but is left to the dashboard as well, so the look can be tuned without a PR and
@@ -48,12 +46,6 @@ resource "betteruptime_status_page" "m1sk9" {
   # The custom domain is verified against the CNAME on creation, so the record
   # has to exist first.
   depends_on = [cloudflare_dns_record.status_page]
-
-  # Why not declare the links: the free plan refuses API writes to them, so
-  # declaring them would fail the apply rather than pin the dashboard's values.
-  lifecycle {
-    ignore_changes = [navigation_links]
-  }
 }
 
 # --- Sections ---
