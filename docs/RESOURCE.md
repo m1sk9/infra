@@ -6,11 +6,10 @@ k3s クラスタで動かしている管理用ツールの簡単な使い方で�
 |---|---|---|
 | ArgoCD | [argocd.m1sk9.dev](https://argocd.m1sk9.dev) | k8s へのデプロイ状況の確認 |
 | Grafana | [grafana.m1sk9.dev](https://grafana.m1sk9.dev) | メトリクスとログの確認 |
-| LeafWiki | [wiki.m1sk9.dev](https://wiki.m1sk9.dev) | Wiki (閲覧は公開，管理は [wiki-admin.m1sk9.dev](https://wiki-admin.m1sk9.dev)) |
 
 ## ログイン
 
-ArgoCD と Grafana は Cloudflare Access で保護しており，ログインは 2 段階です．LeafWiki のログインは [LeafWiki](#leafwiki) を参照してください．
+どちらも Cloudflare Access で保護しており，ログインは 2 段階です．
 
 1. URL を開くと Cloudflare Access のログイン画面が表示されるので，Passkey でログインします．初めての Passkey は，ログイン画面の「Sign in with a passkey」から「Don't have a passkey? Set one up.」を選んで登録します．
 2. ツールのログイン画面で **Cloudflare Access** を選びます．Cloudflare Access がそのまま OIDC プロバイダーになっているため，追加の入力なしでログインできます．
@@ -131,37 +130,3 @@ MCP サーバーは GitHub ログインを通れません．そのため，次�
 - [Explore](https://grafana.com/docs/grafana/latest/explore/)
 - [LogQL: Log query language](https://grafana.com/docs/loki/latest/query/)
 - [Querying Prometheus (PromQL)](https://prometheus.io/docs/prometheus/latest/querying/basics/)
-
-## LeafWiki
-
-[LeafWiki](https://github.com/perber/leafwiki) は，フォルダ構造で整理する Wiki です．本文は Markdown，ユーザー情報などは SQLite で，s1 の PVC に保存しています．
-
-### 閲覧と編集
-
-- [wiki.m1sk9.dev](https://wiki.m1sk9.dev) は誰でも閲覧できます．編集するには LeafWiki のアカウントでログインします．
-- 編集者のアカウントは管理者が作ります (下記)．自分のパスワードは，`wiki.m1sk9.dev` からでも変更できます．
-
-### 管理する
-
-管理操作は [wiki-admin.m1sk9.dev](https://wiki-admin.m1sk9.dev) で行います．このホスト名は Cloudflare Access (Passkey) で保護しています．公開側 (`wiki.m1sk9.dev`) では，管理系の API を Cloudflare の WAF が遮断するため，ユーザー管理などは使えません．
-
-1. `wiki-admin.m1sk9.dev` を開き，Cloudflare Access で Passkey ログインします．
-2. LeafWiki のログイン画面で，ユーザー名 `admin` と初期パスワード (SealedSecret の作成時に生成した値) でログインします．
-3. `/users` の画面 (`wiki-admin.m1sk9.dev/users`) で，編集者 (editor) や閲覧者 (viewer) を追加します．
-
-初期パスワードは，admin がまだ存在しない初回起動のときだけ使われます．SealedSecret (`k8s/apps/leafwiki/templates/sealedsecret.yaml`) の値を変えても，既存の admin のパスワードは変わりません．パスワードを変えるときは，ログインしたうえで LeafWiki の画面から変更します．
-
-### バックアップから戻す
-
-LeafWiki は，24 時間ごとに全体スナップショット (ZIP) を作り，10 世代を PVC に残します．週 1 回，最新の 1 つと `.leafwiki/` (リビジョン履歴) を restic が R2 に保存します (詳細は [`ansible/README.md`](../ansible/README.md#leafwiki))．
-
-- PVC が無事なとき: [wiki-admin.m1sk9.dev](https://wiki-admin.m1sk9.dev) の Settings → Full Backup から，残っているスナップショットで戻せます．
-- PVC を失ったとき: ArgoCD が空の PVC で LeafWiki を起動し直すので，restic で取り出した ZIP を同じ Full Backup の画面からアップロードして戻します．
-
-リビジョン履歴は ZIP に含まれないため，必要なら restic で取り出した `dot-leafwiki/` を PVC の `.leafwiki/` に手で戻します．
-
-この手順はまだ実機で試していません．初回のリストア演習で確認し，結果に合わせてこの節を直してください．
-
-### 公式ドキュメント
-
-- [LeafWiki (GitHub)](https://github.com/perber/leafwiki)
