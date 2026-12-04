@@ -122,7 +122,7 @@ PVC には k3s デフォルトの `local-path` プロビジョナーを使いま
 
 Prometheus と Loki の PVC はバックアップしていません．メトリクスとログだけで，失っても収集し直せるためです．
 
-LeafWiki の PVC (`leafwiki-data`) は，Wiki の本文とユーザー情報なのでバックアップしています．稼働中の SQLite を直接コピーすると壊れるため，LeafWiki 自身が 24 時間ごとに作る全体スナップショット (`snapshots/*.zip`，10 世代) の最新 1 つを restic が取得します．手順は [`ansible/`](../ansible/README.md#バックアップ) を参照してください．
+LeafWiki の PVC (`leafwiki-data`) は，Wiki の本文とユーザー情報なのでバックアップしています．稼働中の SQLite を直接コピーすると壊れるため，LeafWiki 自身が 24 時間ごとに作る全体スナップショット (`snapshots/*.zip`，10 世代) の最新 1 つと，スナップショットに含まれないリビジョン履歴 (`.leafwiki/`) を restic が取得します．手順は [`ansible/`](../ansible/README.md#バックアップ) を参照してください．
 
 ## アクセス
 
