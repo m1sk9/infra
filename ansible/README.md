@@ -114,14 +114,24 @@ backup_targets:
       - "..."
 ```
 
-現在の対象は次のとおりです．s1 は k3s に移行してホスト上に残すデータがなくなったため，対象はありません．
+現在の対象は次のとおりです．
 
 | ホスト | 対象 | 内容 |
 |---|---|---|
+| s1 | `leafwiki` | LeafWiki の全体スナップショット (Markdown，ユーザー情報など) の最新 1 つ |
 | s2 | `k3s` | k3s のデータストア (SQLite)，join トークン，CA，設定 |
 | s2 | `sealed-secrets-keys` | Sealed Secrets の秘密鍵．失うと Git 上の SealedSecret をすべて復号できなくなる |
 
 これ以外のクラスタの状態は ArgoCD が Git から再構築します．
+
+#### LeafWiki
+
+LeafWiki は SQLite を複数 (WAL 付き) 使っており，稼働中にファイルをコピーすると壊れるおそれがあります．そのため PVC の中身は直接取らず，LeafWiki 自身が 24 時間ごとに作る全体スナップショット (`snapshots/*.zip`，10 世代) の最新 1 つを `pre_commands` で取り出して restic に渡します．
+
+- 検索インデックスやセッションなど，再構築できるものはスナップショットに含まれません．
+- local-path の PVC のディレクトリ名は PVC の UID を含むため，パスはワイルドカードで指定しています．
+- 復元するときは，取り出した ZIP を LeafWiki のデータディレクトリに対して `leafwiki --data-dir <dir> restore-snapshot <zip>` で戻します (サーバーを止めた状態で実行します)．
+- 最新のスナップショットは最大 24 時間前のものです．restic の実行は週 1 回なので，リストアで失う可能性がある期間は最大で 1 週間 + 24 時間です．
 
 ### 通知
 
