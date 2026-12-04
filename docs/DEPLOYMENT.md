@@ -27,6 +27,7 @@ k8s
 │   ├── chime
 │   ├── cloudflared
 │   ├── honeypot
+│   ├── leafwiki
 │   ├── loki
 │   ├── monitoring
 │   ├── pythia
