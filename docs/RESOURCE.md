@@ -139,7 +139,7 @@ MCP サーバーは GitHub ログインを通れません．そのため，次�
 ### 閲覧と編集
 
 - [wiki.m1sk9.dev](https://wiki.m1sk9.dev) は誰でも閲覧できます．編集するには LeafWiki のアカウントでログインします．
-- 編集者のアカウントは管理者が作ります (下記)．自分のパスワードや TOTP は，`wiki.m1sk9.dev` からでも変更できます．
+- 編集者のアカウントは管理者が作ります (下記)．自分のパスワードは，`wiki.m1sk9.dev` からでも変更できます．
 
 ### 管理する
 
@@ -153,10 +153,14 @@ MCP サーバーは GitHub ログインを通れません．そのため，次�
 
 ### バックアップから戻す
 
-LeafWiki は，24 時間ごとに全体スナップショット (ZIP) を作り，10 世代を PVC に残します．週 1 回，最新の 1 つを restic が R2 に保存します (詳細は [`ansible/README.md`](../ansible/README.md#leafwiki))．
+LeafWiki は，24 時間ごとに全体スナップショット (ZIP) を作り，10 世代を PVC に残します．週 1 回，最新の 1 つと `.leafwiki/` (リビジョン履歴) を restic が R2 に保存します (詳細は [`ansible/README.md`](../ansible/README.md#leafwiki))．
 
-- PVC が無事なとき: 管理画面の Settings → Full Backup から戻せます．
-- PVC を失ったとき: restic で ZIP を取り出し，LeafWiki を止めた状態で `leafwiki --data-dir <dir> restore-snapshot <zip>` を実行します．
+- PVC が無事なとき: [wiki-admin.m1sk9.dev](https://wiki-admin.m1sk9.dev) の Settings → Full Backup から，残っているスナップショットで戻せます．
+- PVC を失ったとき: ArgoCD が空の PVC で LeafWiki を起動し直すので，restic で取り出した ZIP を同じ Full Backup の画面からアップロードして戻します．
+
+リビジョン履歴は ZIP に含まれないため，必要なら restic で取り出した `dot-leafwiki/` を PVC の `.leafwiki/` に手で戻します．
+
+この手順はまだ実機で試していません．初回のリストア演習で確認し，結果に合わせてこの節を直してください．
 
 ### 公式ドキュメント
 

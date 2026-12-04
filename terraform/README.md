@@ -54,7 +54,7 @@ LeafWiki は同じ Service を 2 つのホスト名で公開しています．
 
 管理画面はパスではなくホスト名で分けています．管理画面は閲覧者と同じ SPA から API を呼ぶため，パスだけに Access を掛けると，Access のリダイレクトが fetch 側で CORS エラーになり，ログイン画面が表示されません．
 
-公開側 (`wiki.m1sk9.dev`) では，WAF カスタムルール (`block_wiki_admin_api`) が LeafWiki の管理系 API を遮断します．対象は `/api/admin/*`，`/api/users` と `/api/users/*` (自分の設定を変える `/api/users/me/*` を除く)，`/api/api-keys*`，`/api/links/broken`，`/api/branding*` のうち GET 以外です．LeafWiki のロール判定は引き続き有効で，このルールは外側の防御です．
+公開側 (`wiki.m1sk9.dev`) では，WAF カスタムルール (`block_wiki_admin_api`) が LeafWiki の管理系 API を遮断します．対象は `/api/admin/*`，`/api/users` と `/api/users/*` (自分のパスワードを変える `/api/users/me/*` を除く)，`/api/api-keys*`，`/api/links/broken`，`/api/branding*` のうち GET 以外です．LeafWiki のロール判定は引き続き有効で，このルールは外側の防御です．
 
 LeafWiki を更新したときは，リリースノートで管理者専用の API が増えていないか確認し，増えていればこのルールに追加します．
 
