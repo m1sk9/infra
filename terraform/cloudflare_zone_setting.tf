@@ -27,11 +27,12 @@ resource "cloudflare_zone_setting" "automatic_https_rewrites" {
   value      = "on"
 }
 
-# Reject TLS handshakes negotiated below TLS 1.2.
+# Reject TLS handshakes negotiated below TLS 1.3. Clients without TLS 1.3 fail
+# the handshake with no fallback; revert to "1.2" if legacy clients show up.
 resource "cloudflare_zone_setting" "min_tls_version" {
   zone_id    = local.cloudflare_zone_id
   setting_id = "min_tls_version"
-  value      = "1.2"
+  value      = "1.3"
 }
 
 # HSTS (Strict-Transport-Security). Reversible-risk: browsers enforce HTTPS for
