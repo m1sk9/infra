@@ -85,27 +85,6 @@ resource "cloudflare_zero_trust_access_application" "grafana" {
   ]
 }
 
-# LeafWiki is split in two hostnames rather than gated by path: the admin screens
-# call the API from the same single-page app that visitors load, and an Access
-# redirect on those fetches fails as a cross-origin error instead of showing a
-# login page. Only wiki-admin is behind Access; wiki is public, and the WAF rule in
-# cloudflare_ruleset.tf keeps the admin API off it. LeafWiki's own roles still
-# apply on both.
-resource "cloudflare_zero_trust_access_application" "leafwiki_admin" {
-  account_id       = local.cloudflare_account_id
-  name             = "LeafWiki Admin"
-  domain           = "wiki-admin.m1sk9.dev"
-  type             = "self_hosted"
-  session_duration = "24h"
-
-  allowed_idps = [cloudflare_zero_trust_access_identity_provider.passkeys.id]
-
-  policies = [{
-    id         = cloudflare_zero_trust_access_policy.k8s_admins.id
-    precedence = 1
-  }]
-}
-
 resource "cloudflare_zero_trust_access_application" "argocd_sso" {
   account_id = local.cloudflare_account_id
   name       = "ArgoCD SSO"
