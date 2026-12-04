@@ -1,0 +1,86 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: leafwiki
+spec:
+  replicas: 1
+  # Recreate, never a rolling update: the data directory holds SQLite files that
+  # two instances must not open at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: leafwiki
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: leafwiki
+    spec:
+      # The Service is named leafwiki, so Kubernetes would inject LEAFWIKI_PORT=tcp://...
+      # into the Pod, colliding with LeafWiki's own LEAFWIKI_* settings.
+      enableServiceLinks: false
+      # Fixed to s1: the local-path PVC lives on that node's disk.
+      nodeSelector:
+        m1sk9.dev/pool: apps
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: app
+          image: ghcr.io/perber/leafwiki:v0.15.1
+          envFrom:
+            - secretRef:
+                name: leafwiki-env
+          env:
+            # Reads are public; writing needs a LeafWiki login.
+            - name: LEAFWIKI_PUBLIC_ACCESS
+              value: "true"
+            - name: LEAFWIKI_PUBLIC_URL
+              value: "https://wiki.m1sk9.dev"
+            - name: LEAFWIKI_ENABLE_REVISION
+              value: "true"
+            # The Pod network (k3s default), so the visitor address behind
+            # cloudflared and X-Forwarded-Proto are honoured. Without the latter
+            # LeafWiki refuses to set its Secure auth cookies and logins fail.
+            # --allow-insecure is left off for the same reason: TLS ends at
+            # Cloudflare, but the forwarded scheme is still https.
+            - name: LEAFWIKI_TRUSTED_PROXY_IPS
+              value: "10.42.0.0/16"
+            # Not LEAFWIKI_ENABLE_HTTP_REMOTE_USER: wiki.m1sk9.dev is not behind
+            # Access, so a client could send the header itself and become any user.
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: leafwiki-data

@@ -14,7 +14,24 @@ r2_secret_access_key: "{{ vault_r2_secret_access_key }}"
 # entry here — the role itself needs no changes. Per target: `name` (used as
 # the restic --tag), optional `sqlite_dbs` (online-snapshotted via .backup),
 # and optional `paths` (files/dirs handed to restic as-is).
-backup_targets: []
+#
+# s1's list. s2 overrides it in host_vars/s2.yml.
+#
+# LeafWiki keeps live SQLite files (with WAL) in a local-path PVC. Copying those
+# races with its writes, and `sqlite3 .backup` would have to be repeated for each
+# of its databases, so the target takes LeafWiki's own snapshot ZIP instead: it
+# is written consistently by the app (Markdown, assets, users, favorites) every
+# 24h. The glob is needed because local-path names the directory after the PVC's
+# UID.
+#
+# The ZIP leaves out .leafwiki/ (revision history), so that directory is copied
+# alongside it. It holds immutable content-addressed blobs and small JSON files,
+# which makes a copy taken while the app runs low risk, unlike the SQLite files.
+backup_targets:
+  - name: leafwiki
+    pre_commands:
+      - 'cp "$(ls -t /var/lib/rancher/k3s/storage/pvc-*_leafwiki_leafwiki-data/snapshots/*.zip | head -n 1)" "${snap_base}/leafwiki/snapshot.zip"'
+      - 'cp -a "$(ls -d /var/lib/rancher/k3s/storage/pvc-*_leafwiki_leafwiki-data)/.leafwiki" "${snap_base}/leafwiki/dot-leafwiki"'
 
 # Ping URL for the backup heartbeat, consumed by the restic_backup role. Empty
 # disables the pings, so the role stays usable without Better Stack.

@@ -12,12 +12,13 @@ k3s クラスタ (server: s2，agent: s1) で動かすワークロードのマ�
 |---|---|
 | `argocd` | ArgoCD 自身．導入後は自分自身をこのディレクトリから管理する (application controller のメトリクスは ServiceMonitor で Prometheus が収集する) |
 | `sealed-secrets` | Sealed Secrets コントローラー |
-| `cloudflared` | Cloudflare Tunnel (ArgoCD / Grafana の入口) |
+| `cloudflared` | Cloudflare Tunnel (ArgoCD / Grafana / LeafWiki の入口) |
 | `monitoring` | kube-prometheus-stack (Prometheus，Grafana，node-exporter) |
 | `loki` | ログの保存 |
 | `alloy` | ログの収集 |
 | `blackbox-exporter` | 自宅回線の外形監視．HGW と Cloudflare / Google への ICMP，TCP の接続確立時間 (NTT 東日本の NGN 内の DNS と pixiv の画像サーバーを含む)，HTTP の応答時間，1 MB のダウンロード時間を IPv4 / IPv6 別々に計測する．ゲームサーバー (FF14) も `group: game` を付けて計測し，Internet Connectivity からは外している |
 | `babyrite`，`chime`，`honeypot`，`pythia` | 自作の Discord bot |
+| `leafwiki` | セルフホストの Wiki ([wiki.m1sk9.dev](https://wiki.m1sk9.dev))．[LeafWiki](https://github.com/perber/leafwiki) の単一バイナリで，データは Markdown と SQLite．閲覧は公開で，編集は LeafWiki のログインが必要 |
 
 ## サービスの追加
 
@@ -104,11 +105,12 @@ kubectl create secret generic <secret 名> --namespace <name> \
 
 | ノード | ラベル | ワークロード |
 |---|---|---|
-| s1 | `m1sk9.dev/pool=apps` | babyrite，chime，honeypot，pythia |
+| s1 | `m1sk9.dev/pool=apps` | babyrite，chime，honeypot，pythia，LeafWiki |
 | s2 | `m1sk9.dev/pool=observability` | Prometheus，Grafana，Grafana Image Renderer，Loki，blackbox-exporter |
 
 - ワークロードは，このラベルを使って `nodeSelector` で固定します．
 - Discord bot は s1 に固定しています (preferred ではありません)．s1 が切り離されたまま生きていると，s2 に再スケジュールされた Pod が旧 Pod と並んで動いてしまうためです．同じ理由で `strategy: Recreate` にしています．同じトークンでログインした 2 つのインスタンスは，すべてのメッセージに二重に返信します．
+- LeafWiki も s1 に固定しています．データを置く `local-path` の PVC が s1 のディスクにあるためです．SQLite のファイルを 2 つのインスタンスが同時に開かないよう `strategy: Recreate` にしています．
 - メトリクスとログの収集は DaemonSet で，`nodeSelector` を付けずに両ノードで動かします．
 - blackbox-exporter は `hostNetwork` で動かします．Pod ネットワーク (flannel) は IPv4 だけで，Pod の中からは IPv6 を測れないためです．ホストのポート 9115 を使うので，古い Pod を先に止めるよう `maxSurge: 0` / `maxUnavailable: 1` にしています．
 - ArgoCD と cloudflared は，k3s が自動で付ける `node-role.kubernetes.io/control-plane` で k3s server (s2) に固定します．s1 の OS を再インストールしている間も止まらないようにするためです．
@@ -118,9 +120,12 @@ kubectl create secret generic <secret 名> --namespace <name> \
 
 PVC には k3s デフォルトの `local-path` プロビジョナーを使います．データはノードのディスクに置かれ，PVC は Pod を固定したノードから動きません．
 
-PVC はバックアップしていません．Prometheus と Loki のボリュームはメトリクスとログだけで，失っても収集し直せるためです．
+Prometheus と Loki の PVC はバックアップしていません．メトリクスとログだけで，失っても収集し直せるためです．
+
+LeafWiki の PVC (`leafwiki-data`) は，Wiki の本文とユーザー情報なのでバックアップしています．稼働中の SQLite を直接コピーすると壊れるため，LeafWiki 自身が 24 時間ごとに作る全体スナップショット (`snapshots/*.zip`，10 世代) の最新 1 つと，スナップショットに含まれないリビジョン履歴 (`.leafwiki/`) を restic が取得します．手順は [`ansible/`](../ansible/README.md#バックアップ) を参照してください．
 
 ## アクセス
 
 - Prometheus や Loki など，クラスタ内でしか使わないコンポーネントには Tailscale 経由でのみアクセスできます．
 - ArgoCD (`argocd.m1sk9.dev`) と Grafana (`grafana.m1sk9.dev`) は他の管理者も使います．そのため Cloudflare Tunnel を通し，Cloudflare Access (Passkey) で保護しています．さらに各アプリは Access を OIDC プロバイダーとして使い，ログインしたメールアドレスからロールを決めています．Tunnel と Access は [`terraform/`](../terraform/README.md) で管理しています．
+- LeafWiki は 2 つのホスト名で公開しています．`wiki.m1sk9.dev` は閲覧と，LeafWiki にログインした利用者の編集に使い，Access は掛けていません．`wiki-admin.m1sk9.dev` は管理者用で，Access (Passkey) で保護しています．公開側では，Cloudflare の WAF が管理系の API (`/api/admin/*`，ユーザーの作成・変更，API キー，ブランディングの変更) を遮断します．詳細は [`terraform/`](../terraform/README.md) を参照してください．
