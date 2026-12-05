@@ -42,7 +42,15 @@
             "src": ["100.73.21.29"],
             "dst": ["100.83.51.110"],
             "ip":  ["tcp:3000", "tcp:4321-4330", "tcp:5173", "tcp:8080"]
-        }
+        },
+        // Rex serves its API over HTTPS from its own tsnet node, which autogroup:self
+        // does not cover (it only opens tcp:22). Pinned to the node's IP; a re-registered
+        // node gets a new IP and needs this updated.
+        {
+            "src": ["100.73.21.29"],
+            "dst": ["100.79.223.106"],
+            "ip":  ["tcp:443"],
+        },
     ],
 
     "ssh": [
@@ -63,6 +71,11 @@
             "src":    "m1sk9@github",
             "accept": ["100.83.51.110:22"],
             "deny":   ["100.83.51.110:80"],
+        },
+        {
+            "src":    "100.73.21.29",
+            "accept": ["100.79.223.106:443"],
+            "deny":   ["100.79.223.106:80"],
         },
         {
             "src":    "tag:k3s",
