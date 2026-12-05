@@ -8,6 +8,7 @@ Tailnet のポリシーファイル (ACL) を [`policy.hujson`](./policy.hujson)
 
 - owner の端末から，サーバーへのアクセスと Tailscale SSH
 - owner の端末同士の SSH (22/tcp)．スマホから laptop の Herdr に入るために使う
+- スマホから laptop 上の Rex の node への HTTPS (443/tcp)．Rex は Tailscale の node を自前で持つため，IP を固定して許可している
 - owner の端末から，Exit Node を経由したインターネット
 - k3s のノード間通信 (apiserver，kubelet，flannel)
 - Prometheus から各ノードの node-exporter へのスクレイプ
