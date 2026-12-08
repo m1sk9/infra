@@ -79,6 +79,17 @@ const escapeHtml = (s) =>
 
 export default {
   async fetch(request) {
+    // Why 404 for everything else instead of answering every path: scanners probing
+    // /.env or /.git/config would get 200 (tripping leak-alert as a false positive)
+    // and each probe would also cost a PTR and an RDAP lookup.
+    const { pathname } = new URL(request.url);
+    if (pathname !== "/" && pathname !== "/json") {
+      return new Response("Not Found\n", {
+        status: 404,
+        headers: { "content-type": "text/plain;charset=UTF-8" },
+      });
+    }
+
     const ip = request.headers.get("cf-connecting-ip") || "";
     const cf = request.cf || {};
     const [fqdn, rdap] = ip
@@ -106,7 +117,6 @@ export default {
       userAgent: request.headers.get("user-agent") || "",
     };
 
-    const { pathname } = new URL(request.url);
     const headers = { "cache-control": "no-store" };
 
     if (pathname === "/json") {
