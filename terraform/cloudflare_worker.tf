@@ -74,6 +74,31 @@ resource "cloudflare_workers_script_subdomain" "ua" {
   previews_enabled = false
 }
 
+# ip.m1sk9.dev - Client IP / ISP / FQDN / User-Agent viewer
+resource "cloudflare_workers_script" "ip" {
+  account_id         = local.cloudflare_account_id
+  script_name        = "ip-info"
+  content_file       = "${path.module}/workers/ip.js"
+  content_sha256     = filesha256("${path.module}/workers/ip.js")
+  main_module        = "ip.js"
+  compatibility_date = "2026-10-01"
+}
+
+resource "cloudflare_workers_custom_domain" "ip" {
+  account_id = local.cloudflare_account_id
+  zone_id    = local.cloudflare_zone_id
+  hostname   = "ip.m1sk9.dev"
+  service    = cloudflare_workers_script.ip.script_name
+}
+
+# Custom domain only — disable the workers.dev subdomain exposure.
+resource "cloudflare_workers_script_subdomain" "ip" {
+  account_id       = local.cloudflare_account_id
+  script_name      = cloudflare_workers_script.ip.script_name
+  enabled          = false
+  previews_enabled = false
+}
+
 # working.m1sk9.dev - Work hours calculator
 resource "cloudflare_workers_script" "working" {
   account_id         = local.cloudflare_account_id
