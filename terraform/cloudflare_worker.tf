@@ -190,8 +190,9 @@ resource "cloudflare_workers_script_subdomain" "leak_alert" {
 #
 # Why an HTTPS subscription to a Worker instead of a Lambda behind the topic:
 # the management account keeps no compute, and Discord is not a target of AWS's
-# own chat integrations. The endpoint is public, so every message is checked
-# against the SNS signature and the expected topic before anything is sent.
+# own chat integrations. The endpoint (aws-alert.<subdomain>.workers.dev) is
+# public, so every message is checked against the SNS signature and the
+# expected topic before anything is sent.
 resource "cloudflare_workers_script" "aws_alert" {
   account_id         = local.cloudflare_account_id
   script_name        = "aws-alert"
@@ -219,17 +220,13 @@ resource "cloudflare_workers_script" "aws_alert" {
   ]
 }
 
-resource "cloudflare_workers_custom_domain" "aws_alert" {
-  account_id = local.cloudflare_account_id
-  zone_id    = local.cloudflare_zone_id
-  hostname   = "aws-alert.m1sk9.dev"
-  service    = cloudflare_workers_script.aws_alert.script_name
-}
-
-# Custom domain only — disable the workers.dev subdomain exposure.
+# Why workers.dev instead of a custom domain on m1sk9.dev: Bot Fight Mode covers
+# the zone and answers SNS deliveries from AWS address space with a managed
+# challenge, and the Free plan cannot exempt a path from it. workers.dev is
+# outside the zone; the Worker's own signature check is what guards it.
 resource "cloudflare_workers_script_subdomain" "aws_alert" {
   account_id       = local.cloudflare_account_id
   script_name      = cloudflare_workers_script.aws_alert.script_name
-  enabled          = false
+  enabled          = true
   previews_enabled = false
 }

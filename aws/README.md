@@ -75,13 +75,14 @@ aws sso-admin provision-permission-set --profile <ManagementAdmin のプロフ�
 予算と Cost Anomaly Detection の通知は，SNS topic `billing-alerts` から Worker `aws-alert` ([`terraform/cloudflare_worker.tf`](../terraform/cloudflare_worker.tf)) を経由して Discord に届きます．予算の通知はメールにも届きます．
 
 - AWS Budgets は同じアカウントの SNS topic にしか通知できないため，この stack だけは管理アカウントに置いています．
-- Worker は公開の HTTPS エンドポイント (`aws-alert.m1sk9.dev`) です．SNS の署名 (SignatureVersion 2)，topic の ARN，送信時刻を確かめてから転送します．
+- Worker は公開の HTTPS エンドポイント (`aws-alert.<サブドメイン>.workers.dev`) です．`m1sk9.dev` のゾーンに置くと，Bot Fight Mode が AWS からの配信に challenge を返して届かないため，ゾーンの外の workers.dev を使っています．SNS の署名 (SignatureVersion 2)，topic の ARN，送信時刻を確かめてから転送します．
 - SNS の購読確認は Worker が自動で行います．そのため，Worker を先に deploy してから stack を deploy します．
 - Cost Anomaly Detection の monitor は，AWS がアカウント作成時に作った `Default-Services-Monitor` を使います．影響額が 1 USD 以上の異常を即時に通知します．
 
 ```fish
 aws cloudformation deploy --profile <ManagementAdmin のプロファイル> --region us-east-1 \
-    --stack-name billing-alerts --template-file aws/billing-alerts.yaml
+    --stack-name billing-alerts --template-file aws/billing-alerts.yaml \
+    --parameter-overrides WebhookEndpoint=https://aws-alert.<サブドメイン>.workers.dev/
 ```
 
 ## SCP (`tfstate-guardrail`)

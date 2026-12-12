@@ -12,9 +12,11 @@ Parameters:
   NotificationEmail:
     Type: String
     Default: me@m1sk9.dev
+  # Why no default: the account's workers.dev subdomain is not recorded in this
+  # repository; pass https://aws-alert.<subdomain>.workers.dev/ at deploy time.
   WebhookEndpoint:
     Type: String
-    Default: https://aws-alert.m1sk9.dev/
+    AllowedPattern: "^https://aws-alert\\.[a-z0-9-]+\\.workers\\.dev/$"
   AnomalyMonitorArn:
     Type: String
     Description: The Default-Services-Monitor that AWS created with the account
