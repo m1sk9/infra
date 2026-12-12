@@ -6,8 +6,10 @@
 # same reason.
 
 resource "cloudflare_zero_trust_tunnel_cloudflared" "k8s" {
-  account_id = local.cloudflare_account_id
-  name       = "k8s"
+  account_id    = local.cloudflare_account_id
+  name          = "k8s"
+  config_src    = "cloudflare"
+  tunnel_secret = var.k8s_tunnel_secret
 }
 
 resource "cloudflare_zero_trust_tunnel_cloudflared_config" "k8s" {
@@ -28,13 +30,6 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "k8s" {
       }
     ]
   }
-}
-
-# The connector token is read here and exposed as a sensitive output, to be
-# sealed into a SealedSecret by hand — see outputs.tf.
-data "cloudflare_zero_trust_tunnel_cloudflared_token" "k8s" {
-  account_id = local.cloudflare_account_id
-  tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.k8s.id
 }
 
 # DNS Record for ArgoCD

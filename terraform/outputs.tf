@@ -62,14 +62,20 @@ output "status_page_url" {
 # k3s cluster access (ArgoCD and Grafana)
 #
 # These feed SealedSecrets and the ArgoCD / Grafana configuration under k8s/, so
-# they are read with `terraform output` and sealed by hand rather than copied
+# they are read with `tofu output` and sealed by hand rather than copied
 # into the vault. The secrets are sensitive for the same reason as the heartbeat
 # URLs above: each one is the only credential involved.
 
 output "k8s_tunnel_token" {
   description = "Connector token for the k8s Cloudflare Tunnel"
-  value       = data.cloudflare_zero_trust_tunnel_cloudflared_token.k8s.token
-  sensitive   = true
+  # Why built here instead of read from the API: the token endpoint accepts only
+  # write permissions, and plan runs with a read-only token.
+  value = base64encode(jsonencode({
+    a = local.cloudflare_account_id
+    t = cloudflare_zero_trust_tunnel_cloudflared.k8s.id
+    s = var.k8s_tunnel_secret
+  }))
+  sensitive = true
 }
 
 output "argocd_oidc_issuer" {
