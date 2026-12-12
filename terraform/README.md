@@ -1,8 +1,8 @@
 # terraform
 
-`m1sk9.dev` の Cloudflare リソースと，Better Stack の死活監視を Terraform で管理します．
+`m1sk9.dev` の Cloudflare リソースと，Better Stack の死活監視を [OpenTofu](https://opentofu.org/) で管理します．ディレクトリ名や CI の job 名は，Terraform を使っていた頃のまま残しています．
 
-State は [HCP Terraform](https://app.terraform.io/) で管理しています (organization: `m1sk9-terraform-org`，workspace: `infra`)．
+State は AWS の S3 バケット `m1sk9-infra-tfstate-787175` (`ap-northeast-1`，key: `infra/terraform.tfstate`) に置き，`use_lockfile` で lock しています．バケットと CI 用の IAM Role は [`aws/`](../aws/README.md) で管理しています．
 
 ## 管理対象
 
@@ -25,23 +25,35 @@ State は [HCP Terraform](https://app.terraform.io/) で管理しています (o
 
 ## 適用
 
-GitHub Actions で自動適用されます．
+GitHub Actions で自動適用されます．AWS には GitHub の OIDC で入り，長期の認証情報は持ちません．
 
-- **CI** (pull request): `terraform fmt -check`，`tflint`，`terraform validate`，`terraform plan`
-- **CD** (`main` への push): `terraform plan`，`terraform apply`
+- **CI** (pull request): `tofu fmt -check`，`tflint`，`tofu validate`，`tofu plan`．Role `tf-plan` (state の読み取りと lock) と，読み取り専用の Cloudflare token を使います．
+- **CD** (`main` への push): `tofu plan`，`tofu apply`．environment `terraform` (`main` のみ) で動き，Role `tf-apply` と書き込み用の Cloudflare token を使います．
 
-手元で確認する場合は，HCP Terraform にログインしたうえで実行します．
+plan は CI に任せ，手元では実行しません．手元で plan をするには，すべての変数の値と AWS の認証が必要になるためです．書式と構文の確認だけなら，AWS なしで実行できます．
 
 ```fish
 cd terraform
-terraform init
-terraform fmt -check -recursive
+tofu fmt -check -recursive
 tflint
-terraform validate
-terraform plan
+tofu init -backend=false
+tofu validate
 ```
 
-`variables.tf` の変数 (API トークンなど) は HCP Terraform の workspace に設定しています．
+`variables.tf` の変数 (API トークンなど) は GitHub の Secrets に置いています．
+
+| 変数 | Secret | 置き場所 |
+|---|---|---|
+| `cloudflare_api_token` | `TF_PLAN_CLOUDFLARE_API_TOKEN` (Read のみ) / `TF_APPLY_CLOUDFLARE_API_TOKEN` | repository / environment `terraform` |
+| `betteruptime_api_token` | `TF_BETTERUPTIME_API_TOKEN` | repository |
+| `github_client_id`，`github_client_secret` | `TF_GH_OAUTH_CLIENT_ID`，`TF_GH_OAUTH_CLIENT_SECRET` | repository |
+| `leak_alert_cloudflare_api_token`，`leak_alert_discord_webhook_url` | `TF_LEAK_ALERT_CLOUDFLARE_API_TOKEN`，`TF_LEAK_ALERT_DISCORD_WEBHOOK_URL` | repository |
+| `k8s_tunnel_secret` | `TF_K8S_TUNNEL_SECRET` | repository |
+
+Cloudflare の token は，plan 用と apply 用で同じ範囲の権限 (Read / Edit) を持たせます．
+
+- Account: Workers Scripts，Workers R2 Storage，Cloudflare Tunnel，Access: Apps and Policies，Access: Organizations, Identity Providers, and Groups，Access: Service Tokens，Account Settings (Web Analytics)
+- Zone (`m1sk9.dev`): Zone (Read)，DNS，Zone Settings，Zone WAF，Bot Management，Workers Routes
 
 ## 他ディレクトリとの受け渡し
 
@@ -51,6 +63,13 @@ Terraform が発行する値のうち，次のものは手作業で他のディ�
 - **Tunnel トークン・OIDC クライアント** (`k8s_tunnel_token`，`*_oidc_*`): SealedSecret として [`k8s/apps/`](../k8s/apps) 配下に格納します．
 - **Grafana MCP 用の service token** (`grafana_mcp_access_*`): 手元の `mise.local.toml` に書きます．詳細は [`docs/RESOURCE.md`](../docs/RESOURCE.md#claude-code-から使う-grafana-mcp) を参照してください．
 
+output は S3 の state から読みます．AWS IAM Identity Center で `TfStateRead` の権限を持つプロファイルにログインしてから実行してください．
+
 ```fish
-terraform output -raw <output 名>
+aws sso login --profile <TfStateRead のプロファイル>
+cd terraform
+AWS_PROFILE=<TfStateRead のプロファイル> tofu init
+AWS_PROFILE=<TfStateRead のプロファイル> tofu output -raw <output 名>
 ```
+
+`k8s_tunnel_token` は API から読まず，`k8s_tunnel_secret` から組み立てています．token を取得する API が書き込み権限でしか呼べず，plan を読み取り専用の token で動かしているためです．

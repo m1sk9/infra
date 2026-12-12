@@ -104,11 +104,11 @@ MCP サーバーは GitHub ログインを通れません．そのため，次�
 初回は次の手順で設定します．
 
 1. Grafana の **Administration > Users and access > Service accounts** で，Role を **Viewer** にした service account を作り，token を発行します．
-2. `terraform/` で service token を取得します．
+2. `terraform/` で service token を取得します．state は S3 にあるので，先に AWS へログインします ([`terraform/README.md`](../terraform/README.md#他ディレクトリとの受け渡し) を参照)．
 
    ```fish
-   terraform output -raw grafana_mcp_access_client_id
-   terraform output -raw grafana_mcp_access_client_secret
+   AWS_PROFILE=<TfStateRead のプロファイル> tofu output -raw grafana_mcp_access_client_id
+   AWS_PROFILE=<TfStateRead のプロファイル> tofu output -raw grafana_mcp_access_client_secret
    ```
 
 3. リポジトリ直下に `mise.local.toml` を作り，取得した値を書きます．このファイルは git-ignore されています．

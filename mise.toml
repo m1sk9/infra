@@ -1,6 +1,6 @@
 [tools]
 lefthook = "2.3.1"
-terraform = "1.17.3"
+opentofu = "1.13.11"
 tflint = "0.66.0"
 uv = "0.13.13"
 "pipx:ansible-core" = "2.22.1"

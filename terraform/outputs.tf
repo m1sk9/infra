@@ -11,7 +11,7 @@ output "account_id" {
 # state. Copy each one into the vault by hand after apply, the same arrangement as
 # the R2 credentials:
 #
-#   terraform output -raw heartbeat_url_s1_host
+#   tofu output -raw heartbeat_url_s1_host
 #   ansible-vault edit inventory/group_vars/all/vault.yml
 #
 # They are marked sensitive because the URL is the only credential involved —
