@@ -11,9 +11,9 @@
       "automerge": false
     },
     {
-      "description": "HashiCorp release signing keys were stolen on 2026-12-05; hold the Terraform CLI until HashiCorp confirms rotation. CD runs it with deploy credentials",
-      "matchDepNames": ["terraform", "hashicorp/terraform"],
-      "enabled": false
+      "description": "CD runs OpenTofu with the deploy credentials, so a new release must not reach main without review",
+      "matchDepNames": ["opentofu", "opentofu/opentofu"],
+      "automerge": false
     },
     {
       "description": "Ansible is not applied by CD, so a restic bump must be merged and applied by hand",

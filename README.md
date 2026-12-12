@@ -9,6 +9,9 @@ Managed infrastructure for my open source projects.
 
 ----
 
+- [`aws`](./aws/README.md)
+  - OpenTofu の state を置く S3 バケットと，CI/CD 用の IAM Role を CloudFormation で管理します．
+
 - [`ansible`](./ansible/README.md)
   - ホストの設定を Ansible で管理します．
 
@@ -21,7 +24,7 @@ Managed infrastructure for my open source projects.
 
 - [`terraform`](./terraform/README.md)
   - `m1sk9.dev` の Cloudflare リソース (DNS，Tunnel，Access，Workers，R2 など) の IaC 管理．
-  - Better Stack の死活監視を Terraform で管理します．
+  - Better Stack の死活監視を OpenTofu で管理します．
 
 <sub>
     Published under Zero-Clause BSD

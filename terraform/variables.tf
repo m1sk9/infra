@@ -38,3 +38,11 @@ variable "leak_alert_discord_webhook_url" {
   type        = string
   sensitive   = true
 }
+
+# Why not ephemeral: the provider stores tunnel_secret in state, and ephemeral
+# values cannot flow into a stored attribute.
+variable "k8s_tunnel_secret" {
+  description = "Secret of the k8s Cloudflare Tunnel (base64, at least 32 bytes); changing it rotates the connector token"
+  type        = string
+  sensitive   = true
+}

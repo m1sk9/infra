@@ -6,16 +6,17 @@ The documentation for this repository is generally written in Japanese. Comments
 
 ## Overview
 
-IaC for m1sk9's self-hosted infrastructure. Four independent layers live side by side:
+IaC for m1sk9's self-hosted infrastructure. Five independent layers live side by side:
 
 | Directory | What it manages | How it is applied |
 |---|---|---|
-| `terraform/` | Cloudflare (DNS, Tunnel, Access, Workers, R2, rulesets, zone settings) and Better Stack (heartbeats, HTTP monitors, status page) | HCP Terraform (`m1sk9-terraform-org` / `infra`), CD on merge |
+| `terraform/` | Cloudflare (DNS, Tunnel, Access, Workers, R2, rulesets, zone settings) and Better Stack (heartbeats, HTTP monitors, status page) | OpenTofu with state in S3, CD on merge |
+| `aws/` | The OpenTofu state bucket and the GitHub OIDC roles (`tfstate` account), plus the org-level SCP and permission set they rely on | By hand: `aws cloudformation deploy` with the `TfStateAdmin` SSO role |
 | `ansible/` | Host-level config on s1 / s2: restic backups, heartbeat timers, k3s bootstrap | By hand from the owner's machine on the tailnet; CI only runs `--syntax-check` |
 | `k8s/` | Workloads on the k3s cluster (s2 = server, s1 = agent) | ArgoCD syncs `k8s/apps/*` from `main` |
 | `tailscale/policy.hujson` | Tailnet ACL | `gitops-acl-action` (test on PR, apply on merge) |
 
-**Merging to `main` is a production deploy for every layer except Ansible** — CD runs `terraform apply` and the ACL apply, and ArgoCD picks up `k8s/` changes. Ansible changes must be applied by hand after merge: CI/CD holds no tailnet access, so a leaked GitHub secret cannot reach the hosts and Tailnet Lock needs no signed CI keys. There is no `paths` gating: every PR runs every CI job.
+**Merging to `main` is a production deploy for every layer except Ansible** — CD runs `tofu apply` and the ACL apply, and ArgoCD picks up `k8s/` changes. Ansible changes must be applied by hand after merge: CI/CD holds no tailnet access, so a leaked GitHub secret cannot reach the hosts and Tailnet Lock needs no signed CI keys. There is no `paths` gating: every PR runs every CI job.
 
 Hosts are reachable only inside the tailnet (MagicDNS `dev-m1sk9-s1`, `dev-m1sk9-s2`); nothing outside can poll them, so liveness is push-based (systemd timers → Better Stack heartbeats).
 
@@ -28,21 +29,21 @@ Each top-level directory (`ansible/`, `k8s/`, `tailscale/`, `terraform/`) has it
 Japanese documents follow these notation rules:
 
 - Use `，` and `．` for punctuation.
-- Use half-width parentheses, never full-width `（）`. Put a space before `(` when it follows text, and after `)` when text follows it, but not before punctuation such as `．`, `，` or `:` — e.g. `HCP Terraform (organization: ...) で管理します．`
+- Use half-width parentheses, never full-width `（）`. Put a space before `(` when it follows text, and after `)` when text follows it, but not before punctuation such as `．`, `，` or `:` — e.g. `OpenTofu (state: ...) で管理します．`
 
 ## Tooling
 
-All tool versions are pinned in `mise.toml` (`mise install`). Ansible is `pipx:ansible-core` via the uv backend. `lefthook` runs `terraform fmt -check` and `tflint` on commit for `*.tf`.
+All tool versions are pinned in `mise.toml` (`mise install`). Ansible is `pipx:ansible-core` via the uv backend. `lefthook` runs `tofu fmt -check` and `tflint` on commit for `*.tf`.
 
 ## Commands
 
-Terraform (run in `terraform/`; plan needs an HCP Terraform token):
+OpenTofu (run in `terraform/`; the directory and the `terraform-*` job names predate the switch from Terraform). Plan runs in CI only: it needs every `TF_VAR_*` and AWS credentials, so locally stop at validate:
 
 ```sh
-terraform fmt -check -recursive
+tofu fmt -check -recursive
 tflint
-terraform init && terraform validate
-terraform plan -input=false
+tofu init -backend=false && tofu validate
+AWS_PROFILE=<TfStateRead profile> tofu output -raw <name>   # after tofu init with the backend
 ```
 
 Ansible (run from `ansible/` — `ansible.cfg` uses relative paths; `ansible/.vault_pass` must exist even for `--syntax-check`):
@@ -83,7 +84,7 @@ kubeseal --cert k8s/bootstrap/sealed-secrets-cert.pem --format yaml < secret.yam
 
 - Inventory groups: `k3s_servers` (s2), `k3s_agents` (s1). Per-host data lives in `inventory/hosts.yml` and `inventory/host_vars/`.
 - Roles are data-driven: `restic_backup` reads `backup_targets` (`sqlite_dbs`, `paths`, `pre_commands`), `heartbeat` reads `heartbeat_targets` (`name`, `url`, `oncalendar`, optional `check_command`). Add entries in vars, not role code. s1's lists are in `group_vars/all/vars.yml`, s2's override in `host_vars/s2.yml` (bot heartbeats run on s2 because that is where `k3s kubectl` works).
-- Secrets: raw values in `group_vars/all/vault.yml` as `vault_*`, referenced from `vars.yml`. Heartbeat URLs are Terraform outputs copied into the vault by hand (Ansible can't read Terraform state).
+- Secrets: raw values in `group_vars/all/vault.yml` as `vault_*`, referenced from `vars.yml`. Heartbeat URLs are OpenTofu outputs copied into the vault by hand (Ansible can't read the state).
 - No playbook is in CD; all are run by hand, including `k8s.yml` (s2 bootstrap, incl. one-shot ArgoCD install) and `k8s-agent.yml` (s1 join). `argocd_bootstrap` is gated so re-runs are no-ops — ArgoCD manages itself afterwards via `k8s/apps/argocd`.
 - s1 and s2 share one restic repository; s2's backup is offset by 30 min because `forget --prune` takes an exclusive lock.
 - `helm_version` in `roles/argocd_bootstrap/defaults/main.yml` must match `helm` in `mise.toml`.
@@ -92,6 +93,14 @@ kubeseal --cert k8s/bootstrap/sealed-secrets-cert.pem --format yaml < secret.yam
 
 - Flat root module, one file per resource family. Cloudflare account/zone IDs are hard-coded in `main.tf` locals (not secrets).
 - Some Better Stack settings (status page "Advanced settings") cannot be written via API on the free plan; they are deliberately left out of Terraform. The status page Personalization (design / theme / layout) is left to the dashboard by choice; heartbeats, monitors, sections and status page resources stay in Terraform.
+- State lives in S3 (`backend "s3"` with `use_lockfile`). CI assumes `tf-plan` (state read + lock) and holds a read-only Cloudflare token, because PR workflows run for every same-repo branch including Renovate's; CD's `terraform-apply` runs in the `terraform` environment (main only) with `tf-apply` and the write token. `TF_VAR_*` are set on the plan/apply steps only, never job-wide.
+- `k8s_tunnel_token` is assembled from `var.k8s_tunnel_secret` instead of the token data source: that endpoint accepts write permissions only, which the plan token lacks.
+
+### AWS
+
+- Two accounts in a dedicated organization: the management account (no workloads; IAM Identity Center, SCPs) and `tfstate`. People sign in through Identity Center only; `tfstate` has no root credentials (centralized root access management).
+- `aws/bootstrap.yaml` is a CloudFormation stack in `tfstate`, deployed by hand. Not OpenTofu, so the bucket does not hold its own state, and not in CD, so `tf-apply` never needs IAM write.
+- `aws/management/` holds the SCP (`tfstate-guardrail`: state services in `ap-northeast-1` only, no IAM users or access keys) and the `TfStateRead` inline policy, applied by hand with the AWS CLI. The SCP's `NotAction` list must grow before `tfstate` can use another service.
 
 ## Conventions
 

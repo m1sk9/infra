@@ -151,6 +151,12 @@ resource "cloudflare_zero_trust_access_service_token" "uptime" {
   account_id = local.cloudflare_account_id
   name       = "betterstack-uptime"
   duration   = "8760h" # 1 year; rotate by bumping client_secret_version
+
+  # Why the previous secret expires in the past instead of after a grace period:
+  # version 1 sat in HCP Terraform state during the December 2026 breach, so it
+  # is invalidated at once rather than kept valid for a cutover.
+  client_secret_version             = 2
+  previous_client_secret_expires_at = "2026-12-12T00:00:00Z"
 }
 
 resource "cloudflare_zero_trust_access_policy" "uptime_probe" {
@@ -203,6 +209,12 @@ resource "cloudflare_zero_trust_access_service_token" "grafana_mcp" {
   account_id = local.cloudflare_account_id
   name       = "grafana-mcp"
   duration   = "8760h" # 1 year; rotate by bumping client_secret_version
+
+  # Why the previous secret expires in the past instead of after a grace period:
+  # version 1 sat in HCP Terraform state during the December 2026 breach, so it
+  # is invalidated at once rather than kept valid for a cutover.
+  client_secret_version             = 2
+  previous_client_secret_expires_at = "2026-12-12T00:00:00Z"
 }
 
 resource "cloudflare_zero_trust_access_policy" "grafana_mcp" {

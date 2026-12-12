@@ -1,7 +1,7 @@
-# This file is maintained automatically by "terraform init".
+# This file is maintained automatically by "tofu init".
 # Manual edits may be lost in future updates.
 
-provider "registry.terraform.io/betterstackhq/better-uptime" {
+provider "registry.opentofu.org/betterstackhq/better-uptime" {
   version     = "0.22.5"
   constraints = "0.22.5"
   hashes = [
@@ -32,7 +32,7 @@ provider "registry.terraform.io/betterstackhq/better-uptime" {
   ]
 }
 
-provider "registry.terraform.io/cloudflare/cloudflare" {
+provider "registry.opentofu.org/cloudflare/cloudflare" {
   version     = "5.30.0"
   constraints = "5.30.0"
   hashes = [
