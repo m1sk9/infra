@@ -48,6 +48,7 @@ tofu validate
 | `betteruptime_api_token` | `TF_BETTERUPTIME_API_TOKEN` | repository |
 | `github_client_id`，`github_client_secret` | `TF_GH_OAUTH_CLIENT_ID`，`TF_GH_OAUTH_CLIENT_SECRET` | repository |
 | `leak_alert_cloudflare_api_token`，`leak_alert_discord_webhook_url` | `TF_LEAK_ALERT_CLOUDFLARE_API_TOKEN`，`TF_LEAK_ALERT_DISCORD_WEBHOOK_URL` | repository |
+| `aws_alert_discord_webhook_url` | `TF_AWS_ALERT_DISCORD_WEBHOOK_URL` | repository |
 | `k8s_tunnel_secret` | `TF_K8S_TUNNEL_SECRET` | repository |
 
 Cloudflare の token は，plan 用と apply 用で同じ範囲の権限 (Read / Edit) を持たせます．

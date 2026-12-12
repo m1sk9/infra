@@ -51,6 +51,7 @@ jobs:
           TF_VAR_github_client_secret: ${{ secrets.TF_GH_OAUTH_CLIENT_SECRET }}
           TF_VAR_leak_alert_cloudflare_api_token: ${{ secrets.TF_LEAK_ALERT_CLOUDFLARE_API_TOKEN }}
           TF_VAR_leak_alert_discord_webhook_url: ${{ secrets.TF_LEAK_ALERT_DISCORD_WEBHOOK_URL }}
+          TF_VAR_aws_alert_discord_webhook_url: ${{ secrets.TF_AWS_ALERT_DISCORD_WEBHOOK_URL }}
           TF_VAR_k8s_tunnel_secret: ${{ secrets.TF_K8S_TUNNEL_SECRET }}
 
       - name: OpenTofu Apply
@@ -62,6 +63,7 @@ jobs:
           TF_VAR_github_client_secret: ${{ secrets.TF_GH_OAUTH_CLIENT_SECRET }}
           TF_VAR_leak_alert_cloudflare_api_token: ${{ secrets.TF_LEAK_ALERT_CLOUDFLARE_API_TOKEN }}
           TF_VAR_leak_alert_discord_webhook_url: ${{ secrets.TF_LEAK_ALERT_DISCORD_WEBHOOK_URL }}
+          TF_VAR_aws_alert_discord_webhook_url: ${{ secrets.TF_AWS_ALERT_DISCORD_WEBHOOK_URL }}
           TF_VAR_k8s_tunnel_secret: ${{ secrets.TF_K8S_TUNNEL_SECRET }}
 
   tailscale-acl-apply:

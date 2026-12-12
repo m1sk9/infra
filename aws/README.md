@@ -13,13 +13,14 @@ AWS Organizations の組織に，2 つのアカウントがあります．
 
 - 人のアクセスは IAM Identity Center (organization instance，`ap-northeast-1`) だけです．IAM ユーザーと access key は作りません．
 - `tfstate` には root の認証情報がありません (Root access management で一元管理)．
-- 予算は月 1 USD で，超えそうになるとメールで通知されます．
+- 予算は月 1 USD で，超えそうになるとメールと Discord で通知されます (下の「請求の通知」を参照)．
 
 ## ファイル
 
 | パス | 内容 | 適用先 |
 |---|---|---|
 | [`bootstrap.yaml`](./bootstrap.yaml) | CloudFormation テンプレート．GitHub の OIDC provider，state のバケット，Role `tf-plan` / `tf-apply` | `tfstate` (stack `tfstate-bootstrap`) |
+| [`billing-alerts.yaml`](./billing-alerts.yaml) | CloudFormation テンプレート．予算 `monthly-cost`，Cost Anomaly Detection の即時通知，通知先の SNS topic `billing-alerts` | 管理アカウントの `us-east-1` (stack `billing-alerts`) |
 | [`management/scp-tfstate-guardrail.json`](./management/scp-tfstate-guardrail.json) | `tfstate` に付ける SCP | 管理アカウント (Organizations) |
 | [`management/permission-set-tfstate-read.json`](./management/permission-set-tfstate-read.json) | permission set `TfStateRead` のインラインポリシー | 管理アカウント (IAM Identity Center) |
 
@@ -67,6 +68,20 @@ aws sso-admin put-inline-policy-to-permission-set --profile <ManagementAdmin の
 aws sso-admin provision-permission-set --profile <ManagementAdmin のプロファイル> \
     --instance-arn <Identity Center の instance ARN> --permission-set-arn <TfStateRead の ARN> \
     --target-type ALL_PROVISIONED_ACCOUNTS
+```
+
+## 請求の通知
+
+予算と Cost Anomaly Detection の通知は，SNS topic `billing-alerts` から Worker `aws-alert` ([`terraform/cloudflare_worker.tf`](../terraform/cloudflare_worker.tf)) を経由して Discord に届きます．予算の通知はメールにも届きます．
+
+- AWS Budgets は同じアカウントの SNS topic にしか通知できないため，この stack だけは管理アカウントに置いています．
+- Worker は公開の HTTPS エンドポイント (`aws-alert.m1sk9.dev`) です．SNS の署名 (SignatureVersion 2)，topic の ARN，送信時刻を確かめてから転送します．
+- SNS の購読確認は Worker が自動で行います．そのため，Worker を先に deploy してから stack を deploy します．
+- Cost Anomaly Detection の monitor は，AWS がアカウント作成時に作った `Default-Services-Monitor` を使います．影響額が 1 USD 以上の異常を即時に通知します．
+
+```fish
+aws cloudformation deploy --profile <ManagementAdmin のプロファイル> --region us-east-1 \
+    --stack-name billing-alerts --template-file aws/billing-alerts.yaml
 ```
 
 ## SCP (`tfstate-guardrail`)
