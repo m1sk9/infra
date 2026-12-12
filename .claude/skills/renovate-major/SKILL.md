@@ -7,7 +7,7 @@ description: Renovate が立てた major 更新 PR を調査・検証し，merge
 
 Renovate の major 更新 PR を，この repo のレイヤー構成 (Terraform / Ansible / k8s / Tailscale) に照らして検証し，merge 可否を判定する．
 
-**main への merge は Ansible 以外すべて本番デプロイ**になる (Terraform apply，ACL apply，ArgoCD sync)．CI が通っても即 merge 可とは判断しない．**自動 merge は行わない**．最終判断はユーザーが行う．
+**main への merge は Ansible 以外すべて本番デプロイ**になる (OpenTofu apply，ACL apply，ArgoCD sync)．CI が通っても即 merge 可とは判断しない．**自動 merge は行わない**．最終判断はユーザーが行う．
 
 ## 引数
 
@@ -34,7 +34,7 @@ gh pr diff <N>
 |---|---|---|
 | Helm chart | `k8s/apps/*/Chart.yaml`，`Chart.lock` | ArgoCD sync (本番) |
 | GitHub Action | `.github/workflows/*` | CI / CD の資格情報 |
-| Terraform provider | `terraform/*.tf`，`.terraform.lock.hcl` | `terraform apply` (本番) |
+| OpenTofu provider | `terraform/*.tf`，`.terraform.lock.hcl` | `tofu apply` (本番) |
 | mise tool | `mise.toml` | 手元と CI のツール版．`helm_version` (`roles/argocd_bootstrap/defaults/main.yml`) との整合に注意 |
 | Docker image | `k8s/apps/*/templates/deployment.yaml` の `image:` | ArgoCD sync (本番) |
 
@@ -67,16 +67,15 @@ helm template <app> k8s/apps/<app> --namespace <app> > new.yaml
 - umbrella chart の子 chart 既定値は `null` で消せない．`helm template` が通っても sync で拒否されうる (PR #619 / #620)．
 - 出力は scratchpad に置き，repo 内に残さない．
 
-**Terraform** (`terraform/`):
+**OpenTofu** (`terraform/`):
 
 ```sh
-terraform fmt -check -recursive
+tofu fmt -check -recursive
 tflint
-terraform init && terraform validate
-terraform plan -input=false
+tofu init -backend=false && tofu validate
 ```
 
-plan の差分 (destroy / replace) を必ず読む．plan に HCP Terraform の token が必要．使えない場合は CI の `terraform-plan` 結果で代替し，その旨を報告する．
+plan は手元では実行しない (全変数と AWS の認証が要る)．CI の `terraform-plan` の結果で差分 (destroy / replace) を必ず読む．
 
 **Ansible** (`ansible/` で実行．`.vault_pass` が必要):
 
@@ -107,7 +106,7 @@ values や設定の追従が必要な場合は，Renovate ブランチ上で修�
 - **対象**: PR 番号，依存名，旧 → 新バージョン，種類
 - **breaking changes と本 repo への影響**: 根拠 (一次情報の URL) 付き
 - **検証結果**: 実行したコマンドと結果．実行できなかったものは明記
-- **本番への影響**: merge 後に何が起きるか (ArgoCD sync，terraform apply，手動適用が必要か)
+- **本番への影響**: merge 後に何が起きるか (ArgoCD sync，tofu apply，手動適用が必要か)
 - **merge 後の確認手順**: 例えば ArgoCD の sync 状態，Pod の Ready，Grafana の dashboard / alert，Better Stack の heartbeat
 - **ロールバック手順**: revert PR で足りるか，データ・state の巻き戻しが要るか
 - **採った前提**

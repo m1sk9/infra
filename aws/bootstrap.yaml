@@ -1,0 +1,164 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  OpenTofu state for m1sk9/infra: the state bucket and the GitHub Actions OIDC
+  roles that plan and apply against it. Deployed by hand into the tfstate account.
+
+Parameters:
+  BucketName:
+    Type: String
+    Default: m1sk9-infra-tfstate-787175
+  Repository:
+    Type: String
+    Default: m1sk9/infra
+  StateKey:
+    Type: String
+    Default: infra/terraform.tfstate
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+
+  StateBucket:
+    Type: AWS::S3::Bucket
+    # Why Retain: deleting the stack must never take the only copy of the state with it.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref BucketName
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 90
+            ExpiredObjectDeleteMarker: true
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+
+  StateBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref StateBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt StateBucket.Arn
+              - !Sub "${StateBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  # Why the sub is matched exactly rather than with StringLike: a job that names
+  # an environment gets the environment form even on push, so the pull_request
+  # form is reachable only from PR runs and the environment form only from the
+  # `terraform` environment, which admits main alone.
+  PlanRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: tf-plan
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOidcProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${Repository}:pull_request"
+      Policies:
+        - PolicyName: tfstate
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Why ListBucket has no prefix condition: init lists the bucket to
+              # find workspaces, and the bucket holds nothing but state.
+              - Sid: ListStateBucket
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt StateBucket.Arn
+              - Sid: ReadState
+                Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "${StateBucket.Arn}/${StateKey}"
+              - Sid: HoldLock
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub "${StateBucket.Arn}/${StateKey}.tflock"
+
+  ApplyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: tf-apply
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOidcProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${Repository}:environment:terraform"
+      Policies:
+        - PolicyName: tfstate
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ListStateBucket
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt StateBucket.Arn
+              # Why no DeleteObject on the state itself: plan and apply only
+              # overwrite it, and versioning keeps every overwrite recoverable.
+              - Sid: ReadWriteState
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource: !Sub "${StateBucket.Arn}/${StateKey}"
+              - Sid: HoldLock
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub "${StateBucket.Arn}/${StateKey}.tflock"
+
+Outputs:
+  BucketName:
+    Value: !Ref StateBucket
+  PlanRoleArn:
+    Value: !GetAtt PlanRole.Arn
+  ApplyRoleArn:
+    Value: !GetAtt ApplyRole.Arn

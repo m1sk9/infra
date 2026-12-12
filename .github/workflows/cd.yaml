@@ -16,25 +16,53 @@ concurrency:
 jobs:
   terraform-apply:
     runs-on: ubuntu-26.04
+    # The write token and the tf-apply role are reachable only from this
+    # environment, which admits main alone.
+    environment: terraform
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: ./terraform
-    env:
-      TF_TOKEN_app_terraform_io: ${{ secrets.TF_TOKEN_APP_TERRAFORM_IO }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Development Environment
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
 
-      - name: Terraform Init
-        run: terraform init
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_TF_APPLY_ROLE_ARN }}
+          aws-region: ap-northeast-1
 
-      - name: Terraform Plan
-        run: terraform plan -input=false -lock-timeout=10m
+      - name: OpenTofu Init
+        run: tofu init -input=false
 
-      - name: Terraform Apply
-        run: terraform apply -input=false -no-color -auto-approve -lock-timeout=10m
+      # Why the variables are set on these steps only: every step of the job
+      # would otherwise see them, including third-party actions.
+      - name: OpenTofu Plan
+        run: tofu plan -input=false -lock-timeout=10m
+        env:
+          TF_VAR_cloudflare_api_token: ${{ secrets.TF_APPLY_CLOUDFLARE_API_TOKEN }}
+          TF_VAR_betteruptime_api_token: ${{ secrets.TF_BETTERUPTIME_API_TOKEN }}
+          TF_VAR_github_client_id: ${{ secrets.TF_GH_OAUTH_CLIENT_ID }}
+          TF_VAR_github_client_secret: ${{ secrets.TF_GH_OAUTH_CLIENT_SECRET }}
+          TF_VAR_leak_alert_cloudflare_api_token: ${{ secrets.TF_LEAK_ALERT_CLOUDFLARE_API_TOKEN }}
+          TF_VAR_leak_alert_discord_webhook_url: ${{ secrets.TF_LEAK_ALERT_DISCORD_WEBHOOK_URL }}
+          TF_VAR_k8s_tunnel_secret: ${{ secrets.TF_K8S_TUNNEL_SECRET }}
+
+      - name: OpenTofu Apply
+        run: tofu apply -input=false -no-color -auto-approve -lock-timeout=10m
+        env:
+          TF_VAR_cloudflare_api_token: ${{ secrets.TF_APPLY_CLOUDFLARE_API_TOKEN }}
+          TF_VAR_betteruptime_api_token: ${{ secrets.TF_BETTERUPTIME_API_TOKEN }}
+          TF_VAR_github_client_id: ${{ secrets.TF_GH_OAUTH_CLIENT_ID }}
+          TF_VAR_github_client_secret: ${{ secrets.TF_GH_OAUTH_CLIENT_SECRET }}
+          TF_VAR_leak_alert_cloudflare_api_token: ${{ secrets.TF_LEAK_ALERT_CLOUDFLARE_API_TOKEN }}
+          TF_VAR_leak_alert_discord_webhook_url: ${{ secrets.TF_LEAK_ALERT_DISCORD_WEBHOOK_URL }}
+          TF_VAR_k8s_tunnel_secret: ${{ secrets.TF_K8S_TUNNEL_SECRET }}
 
   tailscale-acl-apply:
     runs-on: ubuntu-26.04

@@ -166,9 +166,11 @@ ArgoCD と Grafana は，外部から HTTP で確認する monitor を Terraform
 
 heartbeat の URL は Terraform が発行しますが，Ansible は Terraform の state を読めないため，手作業で vault にコピーします．**URL を知っていれば誰でも正常を報告できるため，シークレットとして扱います．**
 
+state は S3 にあるので，先に AWS へログインします ([`terraform/README.md`](../terraform/README.md#他ディレクトリとの受け渡し) を参照)．
+
 ```fish
 cd terraform
-terraform output -raw heartbeat_url_s1_host   # s2 は heartbeat_url_s2_host
+AWS_PROFILE=<TfStateRead のプロファイル> tofu output -raw heartbeat_url_s1_host   # s2 は heartbeat_url_s2_host
 cd ../ansible
 ansible-vault edit inventory/group_vars/all/vault.yml
 ```
