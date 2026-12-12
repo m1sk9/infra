@@ -39,6 +39,12 @@ variable "leak_alert_discord_webhook_url" {
   sensitive   = true
 }
 
+variable "aws_alert_discord_webhook_url" {
+  description = "Discord webhook URL the aws-alert Worker posts AWS billing notifications to"
+  type        = string
+  sensitive   = true
+}
+
 # Why not ephemeral: the provider stores tunnel_secret in state, and ephemeral
 # values cannot flow into a stored attribute.
 variable "k8s_tunnel_secret" {

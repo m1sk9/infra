@@ -1,0 +1,119 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Billing alerts for the m1sk9 organization: the monthly budget and Cost Anomaly
+  Detection publish to an SNS topic that the aws-alert Worker forwards to
+  Discord. Deployed by hand into the management account, in us-east-1.
+
+# Why the management account holds this despite carrying no other resources:
+# AWS Budgets publishes only to a topic in the budget's own account, and the
+# organization-wide budget lives in the management account.
+
+Parameters:
+  NotificationEmail:
+    Type: String
+    Default: me@m1sk9.dev
+  WebhookEndpoint:
+    Type: String
+    Default: https://aws-alert.m1sk9.dev/
+  AnomalyMonitorArn:
+    Type: String
+    Description: The Default-Services-Monitor that AWS created with the account
+    Default: arn:aws:ce::244483523119:anomalymonitor/67fd28fc-72e0-4061-9870-cffc18f628cf
+
+Resources:
+  Topic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: billing-alerts
+      # Why version 2: the Worker accepts SHA256withRSA signatures only.
+      SignatureVersion: "2"
+
+  TopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics:
+        - !Ref Topic
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowBudgets
+            Effect: Allow
+            Principal:
+              Service: budgets.amazonaws.com
+            Action: SNS:Publish
+            Resource: !Ref Topic
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub "arn:aws:budgets::${AWS::AccountId}:*"
+          - Sid: AllowCostAnomalyDetection
+            Effect: Allow
+            Principal:
+              Service: costalerts.amazonaws.com
+            Action: SNS:Publish
+            Resource: !Ref Topic
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+
+  # The Worker confirms the subscription itself when SNS sends the
+  # SubscriptionConfirmation, so the Worker must be deployed first.
+  WebhookSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref Topic
+      Protocol: https
+      Endpoint: !Ref WebhookEndpoint
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: monthly-cost
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: 1
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref NotificationEmail
+            - SubscriptionType: SNS
+              Address: !Ref Topic
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref NotificationEmail
+            - SubscriptionType: SNS
+              Address: !Ref Topic
+
+  # Why a second subscription next to AWS's default daily e-mail one: an SNS
+  # subscriber requires IMMEDIATE frequency, which e-mail does not allow.
+  AnomalySubscription:
+    Type: AWS::CE::AnomalySubscription
+    DependsOn: TopicPolicy
+    Properties:
+      SubscriptionName: billing-alerts-immediate
+      Frequency: IMMEDIATE
+      MonitorArnList:
+        - !Ref AnomalyMonitorArn
+      Subscribers:
+        - Type: SNS
+          Address: !Ref Topic
+      ThresholdExpression: >-
+        {"Dimensions":{"Key":"ANOMALY_TOTAL_IMPACT_ABSOLUTE","MatchOptions":["GREATER_THAN_OR_EQUAL"],"Values":["1"]}}
+
+Outputs:
+  TopicArn:
+    Value: !Ref Topic

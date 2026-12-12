@@ -100,6 +100,7 @@ kubeseal --cert k8s/bootstrap/sealed-secrets-cert.pem --format yaml < secret.yam
 
 - Two accounts in a dedicated organization: the management account (no workloads; IAM Identity Center, SCPs) and `tfstate`. People sign in through Identity Center only; `tfstate` has no root credentials (centralized root access management).
 - `aws/bootstrap.yaml` is a CloudFormation stack in `tfstate`, deployed by hand. Not OpenTofu, so the bucket does not hold its own state, and not in CD, so `tf-apply` never needs IAM write.
+- `aws/billing-alerts.yaml` is the one stack in the management account (us-east-1): Budgets can only publish to an SNS topic in its own account. The topic delivers over HTTPS to the `aws-alert` Worker, which verifies the SNS signature and topic before posting to Discord, and confirms the subscription itself, so the Worker must be live before the stack is deployed.
 - `aws/management/` holds the SCP (`tfstate-guardrail`: state services in `ap-northeast-1` only, no IAM users or access keys) and the `TfStateRead` inline policy, applied by hand with the AWS CLI. The SCP's `NotAction` list must grow before `tfstate` can use another service.
 
 ## Conventions

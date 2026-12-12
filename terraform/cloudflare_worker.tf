@@ -184,3 +184,52 @@ resource "cloudflare_workers_script_subdomain" "leak_alert" {
   enabled          = false
   previews_enabled = false
 }
+
+# AWS alert: forwards AWS Budgets and Cost Anomaly Detection notifications from
+# the billing-alerts SNS topic (aws/billing-alerts.yaml) to Discord.
+#
+# Why an HTTPS subscription to a Worker instead of a Lambda behind the topic:
+# the management account keeps no compute, and Discord is not a target of AWS's
+# own chat integrations. The endpoint is public, so every message is checked
+# against the SNS signature and the expected topic before anything is sent.
+resource "cloudflare_workers_script" "aws_alert" {
+  account_id         = local.cloudflare_account_id
+  script_name        = "aws-alert"
+  content_file       = "${path.module}/workers/aws-alert.js"
+  content_sha256     = filesha256("${path.module}/workers/aws-alert.js")
+  main_module        = "aws-alert.js"
+  compatibility_date = "2026-10-01"
+
+  bindings = [
+    {
+      name = "TOPIC_ARN"
+      type = "plain_text"
+      text = "arn:aws:sns:us-east-1:244483523119:billing-alerts"
+    },
+    {
+      name = "DISCORD_MENTION_USER_ID"
+      type = "plain_text"
+      text = "586824421470109716"
+    },
+    {
+      name = "DISCORD_WEBHOOK_URL"
+      type = "secret_text"
+      text = var.aws_alert_discord_webhook_url
+    },
+  ]
+}
+
+resource "cloudflare_workers_custom_domain" "aws_alert" {
+  account_id = local.cloudflare_account_id
+  zone_id    = local.cloudflare_zone_id
+  hostname   = "aws-alert.m1sk9.dev"
+  service    = cloudflare_workers_script.aws_alert.script_name
+}
+
+# Custom domain only — disable the workers.dev subdomain exposure.
+resource "cloudflare_workers_script_subdomain" "aws_alert" {
+  account_id       = local.cloudflare_account_id
+  script_name      = cloudflare_workers_script.aws_alert.script_name
+  enabled          = false
+  previews_enabled = false
+}
