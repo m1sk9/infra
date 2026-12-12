@@ -87,11 +87,11 @@ kube-prometheus-stack:
         enabled: true
         name: Cloudflare Access
         allow_sign_up: true
-        client_id: aba9ddd5bb5205b2c5a190e964c4782b1cf6f23733c4d544c44d0ce421471f90
+        client_id: 0005a7d9adc0a35c2d23e454f61b0b25c93f465ced3f72ac57cae1eaa98565f2
         scopes: openid email profile
-        auth_url: https://m1sk9.cloudflareaccess.com/cdn-cgi/access/sso/oidc/aba9ddd5bb5205b2c5a190e964c4782b1cf6f23733c4d544c44d0ce421471f90/authorization
-        token_url: https://m1sk9.cloudflareaccess.com/cdn-cgi/access/sso/oidc/aba9ddd5bb5205b2c5a190e964c4782b1cf6f23733c4d544c44d0ce421471f90/token
-        api_url: https://m1sk9.cloudflareaccess.com/cdn-cgi/access/sso/oidc/aba9ddd5bb5205b2c5a190e964c4782b1cf6f23733c4d544c44d0ce421471f90/userinfo
+        auth_url: https://m1sk9.cloudflareaccess.com/cdn-cgi/access/sso/oidc/0005a7d9adc0a35c2d23e454f61b0b25c93f465ced3f72ac57cae1eaa98565f2/authorization
+        token_url: https://m1sk9.cloudflareaccess.com/cdn-cgi/access/sso/oidc/0005a7d9adc0a35c2d23e454f61b0b25c93f465ced3f72ac57cae1eaa98565f2/token
+        api_url: https://m1sk9.cloudflareaccess.com/cdn-cgi/access/sso/oidc/0005a7d9adc0a35c2d23e454f61b0b25c93f465ced3f72ac57cae1eaa98565f2/userinfo
         email_attribute_path: email
         login_attribute_path: email
         role_attribute_path: "email == 'me@m1sk9.dev' && 'GrafanaAdmin' || 'Viewer'"

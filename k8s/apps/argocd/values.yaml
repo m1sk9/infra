@@ -21,8 +21,8 @@ argo-cd:
       url: https://argocd.m1sk9.dev
       oidc.config: |
         name: Cloudflare Access
-        issuer: https://m1sk9.cloudflareaccess.com/cdn-cgi/access/sso/oidc/3454b50d37efff3759248392c9dc26080948ef0a30fb15884daba5cacddef249
-        clientID: 3454b50d37efff3759248392c9dc26080948ef0a30fb15884daba5cacddef249
+        issuer: https://m1sk9.cloudflareaccess.com/cdn-cgi/access/sso/oidc/3f3cea66869a328d4cf032916cfcb8e9f194a0a08f46da78c39d77175acfc29c
+        clientID: 3f3cea66869a328d4cf032916cfcb8e9f194a0a08f46da78c39d77175acfc29c
         clientSecret: $argocd-oidc:clientSecret
         requestedScopes: ["openid", "email", "profile"]
     rbac:
