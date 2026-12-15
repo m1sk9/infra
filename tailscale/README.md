@@ -35,6 +35,7 @@ NextDNS は管理画面の DNS ページで Global nameserver として設定し
 | `tag:k3s-server` | k3s の control-plane | apiserver (6443/tcp) の宛先 |
 | `tag:k3s-agent` | k3s の agent | (現状は固有の許可なし) |
 | `tag:observability` | Prometheus を載せるノード | node-exporter (9100/tcp) のスクレイプ元 |
+| `tag:uppies` | 家の外で動かす Uppies のホスト (AWS Lightsail) | owner からの Tailscale SSH (22/tcp) と管理画面 (8080/tcp) の宛先．k3s のノードとは通信させず，このホストから tailnet 内へも何も許可しない |
 
 個人の端末 (laptop / mobile) にはタグを付けません．タグを付けるとユーザーの端末として扱われなくなり，鍵の期限切れが無効になり，Taildrop も使えなくなるためです．個人の端末は owner として扱い，Exit Node の利用も owner に限っています．
 
