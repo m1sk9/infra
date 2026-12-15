@@ -139,3 +139,16 @@ output "grafana_mcp_access_client_secret" {
   value       = cloudflare_zero_trust_access_service_token.grafana_mcp.client_secret
   sensitive   = true
 }
+
+# Health-check probe (Uppies sends these as request headers to ArgoCD and Grafana)
+
+output "uptime_access_client_id" {
+  description = "Cloudflare Access service token client ID for the health-check probe"
+  value       = cloudflare_zero_trust_access_service_token.uptime.client_id
+}
+
+output "uptime_access_client_secret" {
+  description = "Cloudflare Access service token client secret for the health-check probe"
+  value       = cloudflare_zero_trust_access_service_token.uptime.client_secret
+  sensitive   = true
+}
