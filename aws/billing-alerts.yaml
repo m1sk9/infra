@@ -22,6 +22,15 @@ Parameters:
     Description: The Default-Services-Monitor that AWS created with the account
     Default: arn:aws:ce::244483523119:anomalymonitor/67fd28fc-72e0-4061-9870-cffc18f628cf
 
+  # Why no defaults: both IDs exist only after the uppies account and the
+  # uppies-freeze SCP are created by hand (see aws/README.md).
+  UppiesAccountId:
+    Type: String
+    AllowedPattern: "^[0-9]{12}$"
+  FreezePolicyId:
+    Type: String
+    AllowedPattern: "^p-[0-9a-zA-Z_]{8,128}$"
+
 Resources:
   Topic:
     Type: AWS::SNS::Topic
@@ -76,7 +85,7 @@ Resources:
         BudgetType: COST
         TimeUnit: MONTHLY
         BudgetLimit:
-          Amount: 1
+          Amount: 10
           Unit: USD
       NotificationsWithSubscribers:
         - Notification:
@@ -99,6 +108,106 @@ Resources:
               Address: !Ref NotificationEmail
             - SubscriptionType: SNS
               Address: !Ref Topic
+
+  # Why a budget of its own for uppies: the organization-wide budget above sums
+  # every account, so a runaway in the uppies account would stay hidden inside it.
+  UppiesBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: uppies-monthly-cost
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: 10
+          Unit: USD
+        CostFilters:
+          LinkedAccount:
+            - !Ref UppiesAccountId
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref NotificationEmail
+            - SubscriptionType: SNS
+              Address: !Ref Topic
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref NotificationEmail
+            - SubscriptionType: SNS
+              Address: !Ref Topic
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref NotificationEmail
+            - SubscriptionType: SNS
+              Address: !Ref Topic
+
+  FreezeActionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: budgets-uppies-freeze
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: budgets.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: attach-freeze-scp
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - organizations:AttachPolicy
+                  - organizations:DetachPolicy
+                Resource:
+                  - !Sub "arn:aws:organizations::${AWS::AccountId}:policy/*/service_control_policy/${FreezePolicyId}"
+                  - !Sub "arn:aws:organizations::${AWS::AccountId}:account/*/${UppiesAccountId}"
+
+  # Why an SCP and not stopping the instance: Budget Actions can only stop EC2
+  # and RDS instances in the same account, and Lightsail is neither. Denying
+  # creation closes the realistic runaway (a hijacked login launching more
+  # instances) without taking the status page down.
+  UppiesFreezeAction:
+    Type: AWS::Budgets::BudgetsAction
+    Properties:
+      BudgetName: !Ref UppiesBudget
+      ActionType: APPLY_SCP_POLICY
+      NotificationType: ACTUAL
+      ApprovalModel: AUTOMATIC
+      ActionThreshold:
+        Type: ABSOLUTE_VALUE
+        Value: 15
+      Definition:
+        ScpActionDefinition:
+          PolicyId: !Ref FreezePolicyId
+          TargetIds:
+            - !Ref UppiesAccountId
+      ExecutionRoleArn: !GetAtt FreezeActionRole.Arn
+      Subscribers:
+        - Type: EMAIL
+          Address: !Ref NotificationEmail
+        - Type: SNS
+          Address: !Ref Topic
 
   # Why a second subscription next to AWS's default daily e-mail one: an SNS
   # subscriber requires IMMEDIATE frequency, which e-mail does not allow.
