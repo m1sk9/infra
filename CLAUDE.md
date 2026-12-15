@@ -97,7 +97,7 @@ kubeseal --cert k8s/bootstrap/sealed-secrets-cert.pem --format yaml < secret.yam
 
 ### Uppies
 
-- The status page (`status.m1sk9.dev`) and every monitor live in Uppies on a Lightsail host (`aws/uppies.yaml`, `ansible/playbooks/uppies.yml`). They are configured in its admin UI (or API), not in Terraform: Uppies has no provider, so its state is the SQLite file on the host and is not backed up yet.
+- The status page (`status.m1sk9.dev`) and every monitor live in Uppies on a Lightsail host (`aws/uppies.yaml`, `ansible/playbooks/uppies.yml`). They are configured in its admin UI (or API), not in Terraform: Uppies has no provider, so its state is the SQLite file on the host. It is not backed up, by choice: the monitors can be recreated (the status page and ten monitors took one script run), and snapshot billing was never verified.
 - The public hostnames go through the `uppies` Cloudflare Tunnel (`terraform/cloudflare_tunnel_uppies.tf`) with `/admin` and `/api` answered 404 at the edge; the admin UI is reached over the tailnet only. `status-next.m1sk9.dev` stays as the push endpoint: the vault's push URLs point at it.
 - Nothing outside the host watches Uppies, by choice: Better Stack was retired rather than kept as a watchdog.
 
