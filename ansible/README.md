@@ -3,7 +3,7 @@
 s1 / s2 と，家の外で動かす Uppies のホストの設定を Ansible で管理します．s1 / s2 のワークロードは k3s ([`k8s/`](../k8s)) で動かしており，ここで扱うのはホストの設定だけです．
 
 - restic による Cloudflare R2 へのバックアップ
-- Better Stack への heartbeat 送信
+- Uppies への heartbeat 送信
 - k3s のセットアップ (s2: server，s1: agent) と ArgoCD の初期導入
 - Uppies のホスト (AWS Lightsail) の初期設定と，Uppies のコンテナの起動
 
@@ -29,7 +29,7 @@ ansible/
 │       └── s2.yml               # s2 固有の変数 (bot の heartbeat，k3s のバックアップ対象)
 ├── roles/
 │   ├── restic_backup/           # restic による週次バックアップ
-│   ├── heartbeat/               # Better Stack への heartbeat 送信 (systemd timer)
+│   ├── heartbeat/               # Uppies への heartbeat 送信 (systemd timer)
 │   ├── k3s_agent/               # s1 を k3s agent として参加させる
 │   ├── k3s_node_labels/         # s2 のノードラベル
 │   ├── k3s_disable_addons/      # s2 で traefik / servicelb を無効化
@@ -91,7 +91,7 @@ vault のパスワードは `.vault_pass`，GitHub Secret の `ANSIBLE_VAULT_PAS
 | `vault_become_password` | `become` のパスワード |
 | `vault_restic_password` | restic リポジトリのパスワード |
 | `vault_r2_access_key_id` / `vault_r2_secret_access_key` | R2 の S3 API トークン (バックアップ用バケットへの Object Read & Write) |
-| `vault_heartbeat_url_*` | Better Stack の heartbeat URL (Terraform の出力からコピー) |
+| `vault_heartbeat_url_*` | Uppies の push monitor の URL (管理画面で作った monitor の token から組み立てる) |
 | `vault_k3s_token` | k3s の join トークン |
 
 R2 の S3 API トークンは Terraform では発行できないため，手作業で発行して vault に格納しています．
@@ -146,7 +146,7 @@ Otterwiki のデータは PVC の `/app-data` にあり，次の 2 つを `pre_c
 
 ### 通知
 
-成功時は `ExecStartPost` で heartbeat に ping を送ります．失敗時は `OnFailure=` で journal の末尾を `<url>/fail` に送ります．`backup_heartbeat_url` を空にするとどちらも無効になります．
+成功時は `ExecStartPost` で `restic_success_marker` (`/var/lib/infra-backup/last-success`) の更新時刻を進めます．Uppies の push は 1 日より長い間隔を取れないので，週 1 回のバックアップ自身は ping を送りません．代わりに heartbeat の対象 `backup` が，1 日 2 回，マーカーが 8 日以内なら ping を送ります．8 日を超えると ping が止まり，Uppies の monitor (`backup-s1`，`backup-s2`) が down になります．失敗の理由は，journal (`journalctl -u infra-backup.service`) に残ります．
 
 ### リストア
 
@@ -162,16 +162,16 @@ sudo bash -c 'set -a; . /etc/restic/infra-backup.env; restic restore latest --ho
 
 ## 監視 (heartbeat)
 
-ホストには外部から到達できないため，監視は push 型にしています．`heartbeat` role が systemd timer を配置して Better Stack に ping を送り，ping が途絶えると Better Stack がインシデントを起票します．heartbeat とステータスページ ([status.m1sk9.dev](https://status.m1sk9.dev)) は Terraform で定義しています．
+ホストには外部から到達できないため，監視は push 型にしています．`heartbeat` role が systemd timer を配置して Uppies の push URL (`https://status-next.m1sk9.dev/push/<token>`) に ping を送り，ping が途絶えると Uppies が障害を検知して Discord に通知します．monitor とステータスページ ([status.m1sk9.dev](https://status.m1sk9.dev)) は，Uppies の管理画面で作っています．Terraform の外にあります．
 
-送信対象は変数 `heartbeat_targets` で宣言します．**監視を増やすときは，エントリを追加し，対応する `betteruptime_heartbeat` リソースを Terraform に追加します．**
+送信対象は変数 `heartbeat_targets` で宣言します．**監視を増やすときは，Uppies で push monitor を作り，その URL を vault に入れて，エントリを追加します．** monitor の間隔は，timer の周期の 2 倍にします (1 回の取りこぼしを許すため)．
 
 ```yaml
 heartbeat_targets:
   - name: <unit 名>         # unit・スクリプト・env ファイルの名前に使う
     url: "{{ vault_heartbeat_url_<name> }}"
     oncalendar: "*:0/3"     # systemd の schedule
-    check_command: "..."    # 省略可: 0 以外で終了すると <url>/fail に送る
+    check_command: "..."    # 省略可: 0 以外で終了すると ping を送らない
 ```
 
 | ホスト | 対象 | 何を確認しているか |
@@ -180,35 +180,15 @@ heartbeat_targets:
 | s2 | `s2-host` | `s1-host` と同じ．ping が届くこと自体を確認する |
 | s2 | `chime` | Deployment の `availableReplicas` が 1 であること．readiness probe で `chime health` を実行しているので，アプリの動作まで確認できる |
 | s2 | `babyrite`，`honeypot`，`pythia` | Deployment の `availableReplicas` が 1 であること．Pod が動いていることしか確認できず，Discord gateway の切断は検知できない |
+| s1，s2 | `backup` | 最後に成功したバックアップが 8 日以内であること (「通知」を参照) |
 
 k3s 上の bot の確認は `k3s kubectl` を実行できる s2 から送っています．Pod が Pending (s1 停止) ・CrashLoop・readiness 失敗のどれでも，s2 が停止しても ping が途絶えます．
 
-ArgoCD と Grafana は，外部から HTTP で確認する monitor を Terraform で定義しています ([`terraform/betteruptime_monitor.tf`](../terraform/betteruptime_monitor.tf))．Cloudflare Access の service token を付けて health エンドポイントを確認するため，Pod までの経路全体が対象です．ホストへの heartbeat とは別の仕組みで，Ansible の設定は不要です．
+ArgoCD と Grafana は，Uppies の HTTP monitor が，Cloudflare Access の service token を付けて health エンドポイントを確認します．Pod までの経路全体が対象です．ホストへの heartbeat とは別の仕組みで，Ansible の設定は不要です．token は Terraform の出力 (`uptime_access_client_id`，`uptime_access_client_secret`) から取ります．
 
-heartbeat の URL は Terraform が発行しますが，Ansible は Terraform の state を読めないため，手作業で vault にコピーします．**URL を知っていれば誰でも正常を報告できるため，シークレットとして扱います．**
+push の URL は Uppies が発行するため，Ansible からは読めません．monitor を作ったら，手作業で vault にコピーします．**URL を知っていれば誰でも正常を報告できるため，シークレットとして扱います．** Uppies の SQLite (`/var/lib/uppies/uppies.db`) の `monitors.push_token` が token です．
 
-state は S3 にあるので，先に AWS へログインします ([`terraform/README.md`](../terraform/README.md#他ディレクトリとの受け渡し) を参照)．
-
-```fish
-cd terraform
-AWS_PROFILE=<TfStateRead のプロファイル> tofu output -raw heartbeat_url_s1_host   # s2 は heartbeat_url_s2_host
-cd ../ansible
-ansible-vault edit inventory/group_vars/all/vault.yml
-```
-
-### Dashboard でしか設定できない項目
-
-Better Stack の Free プランでは，ステータスページの **Advanced settings** を API から書き込めません．そのため以下は手作業で設定しており，Terraform では管理していません．
-
-| 設定 | 値 |
-|---|---|
-| Status history → How many days to display? | 90 days |
-| Look & feel → Minimum incident length | 0 より大きくする (単発の失敗を表示しないため) |
-| Search engines → Hide from search engines | 有効 |
-| Replace top navigation links | m1sk9.dev へのリンク |
-| **Status page access → Published** | **有効 (無効だとページが公開されない) ** |
-
-また，Personalization (design，theme，layout) は API から書き込めますが，PR を経ずに調整できるよう dashboard で設定しています．Terraform はこれらの値を変更しません．
+Uppies 自身の停止は，外から検知する仕組みがありません (Better Stack を廃止したため)．
 
 ## k3s
 
