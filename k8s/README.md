@@ -18,6 +18,7 @@ k3s クラスタ (server: s2，agent: s1) で動かすワークロードのマ�
 | `alloy` | ログの収集 |
 | `blackbox-exporter` | 自宅回線の外形監視．HGW と Cloudflare / Google への ICMP，TCP の接続確立時間 (NTT 東日本の NGN 内の DNS と pixiv の画像サーバーを含む)，HTTP の応答時間，1 MB のダウンロード時間を IPv4 / IPv6 別々に計測する．ゲームサーバー (FF14) も `group: game` を付けて計測し，Internet Connectivity からは外している |
 | `babyrite`，`chime`，`honeypot`，`pythia` | 自作の Discord bot |
+| `otterwiki` | セルフホストの Wiki．[Otterwiki](https://github.com/redimp/otterwiki) で，ページは Git リポジトリ，ユーザー情報は SQLite に保存する．閲覧は公開で，編集は管理者が承認したアカウントだけ |
 
 ## サービスの追加
 
@@ -104,11 +105,12 @@ kubectl create secret generic <secret 名> --namespace <name> \
 
 | ノード | ラベル | ワークロード |
 |---|---|---|
-| s1 | `m1sk9.dev/pool=apps` | babyrite，chime，honeypot，pythia |
+| s1 | `m1sk9.dev/pool=apps` | babyrite，chime，honeypot，pythia，Otterwiki |
 | s2 | `m1sk9.dev/pool=observability` | Prometheus，Grafana，Grafana Image Renderer，Loki，blackbox-exporter |
 
 - ワークロードは，このラベルを使って `nodeSelector` で固定します．
 - Discord bot は s1 に固定しています (preferred ではありません)．s1 が切り離されたまま生きていると，s2 に再スケジュールされた Pod が旧 Pod と並んで動いてしまうためです．同じ理由で `strategy: Recreate` にしています．同じトークンでログインした 2 つのインスタンスは，すべてのメッセージに二重に返信します．
+- Otterwiki も s1 に固定しています．データを置く `local-path` の PVC が s1 のディスクにあるためです．Git リポジトリと SQLite を 2 つのインスタンスが同時に書かないよう `strategy: Recreate` にしています．
 - メトリクスとログの収集は DaemonSet で，`nodeSelector` を付けずに両ノードで動かします．
 - blackbox-exporter は `hostNetwork` で動かします．Pod ネットワーク (flannel) は IPv4 だけで，Pod の中からは IPv6 を測れないためです．ホストのポート 9115 を使うので，古い Pod を先に止めるよう `maxSurge: 0` / `maxUnavailable: 1` にしています．
 - ArgoCD と cloudflared は，k3s が自動で付ける `node-role.kubernetes.io/control-plane` で k3s server (s2) に固定します．s1 の OS を再インストールしている間も止まらないようにするためです．
@@ -118,7 +120,9 @@ kubectl create secret generic <secret 名> --namespace <name> \
 
 PVC には k3s デフォルトの `local-path` プロビジョナーを使います．データはノードのディスクに置かれ，PVC は Pod を固定したノードから動きません．
 
-PVC はバックアップしていません．Prometheus と Loki のボリュームはメトリクスとログだけで，失っても収集し直せるためです．
+Prometheus と Loki の PVC はバックアップしていません．メトリクスとログだけで，失っても収集し直せるためです．
+
+Otterwiki の PVC (`otterwiki-data`) は，Wiki の本文 (Git リポジトリ) とユーザー情報 (SQLite) なのでバックアップしています．手順は [`ansible/`](../ansible/README.md#otterwiki) を参照してください．
 
 ## アクセス
 

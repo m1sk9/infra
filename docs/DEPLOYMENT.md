@@ -29,6 +29,7 @@ k8s
 │   ├── honeypot
 │   ├── loki
 │   ├── monitoring
+│   ├── otterwiki
 │   ├── pythia
 │   └── sealed-secrets
 ├── bootstrap
