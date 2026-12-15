@@ -243,6 +243,6 @@ ansible-playbook playbooks/uppies.yml
 - Uppies は `0.0.0.0:8080` で待ち受けます．Lightsail のファイアウォールが外からの接続をすべて閉じているので，届くのは tailnet からだけです．管理画面は `http://dev-m1sk9-uppies:8080/admin` で開きます．
 - 管理者は，公開する前に自分で作成します．`/admin/setup` は，管理者がいない間は誰でも開けるためです．
 - イメージのタグは [`roles/uppies/defaults/main.yml`](./roles/uppies/defaults/main.yml) で固定しています．Renovate が更新の PR を作りますが，CD は Ansible を適用しないので，merge の後に手で適用します．
-- データは `/var/lib/uppies` (SQLite) にあります．このホストのバックアップは，まだ決めていません．
+- データは `/var/lib/uppies` (SQLite) にあります．このホストのバックアップは取りません (2026-12-15 に決定)．失われても，monitor とステータスページは再作成できるためです．再作成が負担になったら，restic (R2) への追加を検討します．
 - 公開は Cloudflare Tunnel 経由です (`cloudflared_connector`)．token は tofu の出力 `uppies_tunnel_token` を，vault の `vault_uppies_tunnel_token` に手でコピーします．
 - Tunnel は `/admin` と `/api` に 404 を返します．管理画面と API は，tailnet からだけ開けます．
