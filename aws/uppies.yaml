@@ -1,0 +1,53 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  The Lightsail instance that runs Uppies, the status page and uptime monitor.
+  Deployed by hand into the uppies account, in ap-northeast-1.
+
+# Why it lives outside the home network in its own account: a status page that
+# runs on the line it reports about goes down together with it.
+#
+# Everything else on the host (Docker, Uppies, cloudflared, swap) is set up by
+# Ansible over the tailnet, so this template only creates the machine and joins
+# it to Tailscale.
+
+Parameters:
+  # Why a parameter and no default: an auth key is a credential. Generate a
+  # one-off key (not reusable) tagged tag:uppies; it is spent by the first boot,
+  # so the copy that stays in the instance's user data is harmless afterwards.
+  TailscaleAuthKey:
+    Type: String
+    NoEcho: true
+    AllowedPattern: "^tskey-auth-[A-Za-z0-9-]+$"
+  Hostname:
+    Type: String
+    Default: dev-m1sk9-uppies
+
+Resources:
+  Instance:
+    Type: AWS::Lightsail::Instance
+    Properties:
+      InstanceName: uppies
+      AvailabilityZone: ap-northeast-1a
+      BlueprintId: debian_13
+      # 5 USD a month, 0.5 GB, with IPv4 included. The IPv6-only bundles are
+      # cheaper but cannot reach IPv4-only hosts such as GitHub.
+      BundleId: nano_3_0
+      # Why no ports: nothing connects in. The status page is served through a
+      # Cloudflare Tunnel (outbound) and the host is managed over Tailscale SSH.
+      # With no open port, transfer overage from direct hits is not possible.
+      Networking:
+        Ports: []
+      UserData: !Sub |
+        #!/bin/sh
+        set -eu
+        apt-get update -y
+        apt-get install -y curl
+        curl -fsSL https://tailscale.com/install.sh | sh
+        tailscale up --auth-key=${TailscaleAuthKey} --hostname=${Hostname} --ssh
+      Tags:
+        - Key: app
+          Value: uppies
+
+Outputs:
+  InstanceArn:
+    Value: !GetAtt Instance.InstanceArn
