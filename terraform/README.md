@@ -10,6 +10,7 @@ State は AWS の S3 バケット `m1sk9-infra-tfstate-787175` (`ap-northeast-1`
 |---|---|
 | [`cloudflare_dns_record.tf`](./cloudflare_dns_record.tf) | DNS レコード (Proton Mail，GitHub Pages，Bluesky / Discord の検証など) |
 | [`cloudflare_tunnel.tf`](./cloudflare_tunnel.tf) | k3s クラスタ向けの Cloudflare Tunnel (`argocd.m1sk9.dev`，`grafana.m1sk9.dev`，`wiki.m1sk9.dev`) |
+| [`cloudflare_tunnel_uppies.tf`](./cloudflare_tunnel_uppies.tf) | Uppies のホスト (AWS Lightsail) 向けの Cloudflare Tunnel (`status-next.m1sk9.dev`)．`/admin` と `/api` は 404 を返し，tailnet からだけ開く |
 | [`cloudflare_access.tf`](./cloudflare_access.tf) | Zero Trust Access (GitHub / Passkeys IdP，ArgoCD / Grafana の Access と OIDC，monitor 用と Grafana MCP 用の service token) |
 | [`cloudflare_worker.tf`](./cloudflare_worker.tf) | Workers とそのカスタムドメイン・ルート．スクリプト本体は [`workers/`](./workers) にあります |
 | [`cloudflare_r2_bucket.tf`](./cloudflare_r2_bucket.tf) | R2 バケット (restic バックアップ用) |
@@ -17,7 +18,7 @@ State は AWS の S3 バケット `m1sk9-infra-tfstate-787175` (`ap-northeast-1`
 | [`cloudflare_zone_setting.tf`](./cloudflare_zone_setting.tf) | ゾーン設定 (SSL，HSTS，最小 TLS バージョンなど) |
 | [`cloudflare_bot_management.tf`](./cloudflare_bot_management.tf) | Bot Fight Mode |
 | [`cloudflare_web_analytics.tf`](./cloudflare_web_analytics.tf) | Web Analytics |
-| [`betteruptime_heartbeat.tf`](./betteruptime_heartbeat.tf) | Better Stack の heartbeat |
+| [`betteruptime_heartbeat.tf`](./betteruptime_heartbeat.tf) | Better Stack の heartbeat (Uppies の見張り用を含む) |
 | [`betteruptime_monitor.tf`](./betteruptime_monitor.tf) | Better Stack の HTTP monitor (ArgoCD，Grafana) |
 | [`betteruptime_status_page.tf`](./betteruptime_status_page.tf) | ステータスページ ([status.m1sk9.dev](https://status.m1sk9.dev)) |
 
@@ -50,6 +51,7 @@ tofu validate
 | `leak_alert_cloudflare_api_token`，`leak_alert_discord_webhook_url` | `TF_LEAK_ALERT_CLOUDFLARE_API_TOKEN`，`TF_LEAK_ALERT_DISCORD_WEBHOOK_URL` | repository |
 | `aws_alert_discord_webhook_url` | `TF_AWS_ALERT_DISCORD_WEBHOOK_URL` | repository |
 | `k8s_tunnel_secret` | `TF_K8S_TUNNEL_SECRET` | repository |
+| `uppies_tunnel_secret` | `TF_UPPIES_TUNNEL_SECRET` | repository |
 
 Cloudflare の token は，plan 用と apply 用で同じ範囲の権限 (Read / Edit) を持たせます．
 
@@ -73,4 +75,4 @@ AWS_PROFILE=<TfStateRead のプロファイル> tofu init
 AWS_PROFILE=<TfStateRead のプロファイル> tofu output -raw <output 名>
 ```
 
-`k8s_tunnel_token` は API から読まず，`k8s_tunnel_secret` から組み立てています．token を取得する API が書き込み権限でしか呼べず，plan を読み取り専用の token で動かしているためです．
+`k8s_tunnel_token` と `uppies_tunnel_token` は API から読まず，それぞれ `k8s_tunnel_secret` と `uppies_tunnel_secret` から組み立てています．token を取得する API が書き込み権限でしか呼べず，plan を読み取り専用の token で動かしているためです．

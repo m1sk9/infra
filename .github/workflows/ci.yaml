@@ -59,6 +59,7 @@ jobs:
           TF_VAR_leak_alert_discord_webhook_url: ${{ secrets.TF_LEAK_ALERT_DISCORD_WEBHOOK_URL }}
           TF_VAR_aws_alert_discord_webhook_url: ${{ secrets.TF_AWS_ALERT_DISCORD_WEBHOOK_URL }}
           TF_VAR_k8s_tunnel_secret: ${{ secrets.TF_K8S_TUNNEL_SECRET }}
+          TF_VAR_uppies_tunnel_secret: ${{ secrets.TF_UPPIES_TUNNEL_SECRET }}
 
   # Only a syntax check now: playbooks are applied by hand from the owner's machine,
   # so CI holds no tailnet access. The name stays because the ruleset requires it.

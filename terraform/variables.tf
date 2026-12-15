@@ -52,3 +52,9 @@ variable "k8s_tunnel_secret" {
   type        = string
   sensitive   = true
 }
+
+variable "uppies_tunnel_secret" {
+  description = "Secret of the Uppies Cloudflare Tunnel (base64, at least 32 bytes); changing it rotates the connector token"
+  type        = string
+  sensitive   = true
+}

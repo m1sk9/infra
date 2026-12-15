@@ -10,3 +10,4 @@
     - uppies_host
     - docker_engine
     - uppies
+    - cloudflared_connector

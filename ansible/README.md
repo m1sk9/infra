@@ -37,7 +37,8 @@ ansible/
 │   ├── argocd_bootstrap/        # ArgoCD の初期導入 (一度だけ)
 │   ├── uppies_host/             # Uppies のホストの運用ユーザー，swap，自動更新
 │   ├── docker_engine/           # Docker (Debian の docker.io)
-│   └── uppies/                  # Uppies のコンテナ (systemd unit)
+│   ├── uppies/                  # Uppies のコンテナ (systemd unit)
+│   └── cloudflared_connector/   # Uppies のホストの Cloudflare Tunnel (systemd unit)
 └── playbooks/
     ├── site.yml                 # 疎通確認
     ├── backup.yml               # s1 / s2 のバックアップ
@@ -263,3 +264,5 @@ ansible-playbook playbooks/uppies.yml
 - 管理者は，公開する前に自分で作成します．`/admin/setup` は，管理者がいない間は誰でも開けるためです．
 - イメージのタグは [`roles/uppies/defaults/main.yml`](./roles/uppies/defaults/main.yml) で固定しています．Renovate が更新の PR を作りますが，CD は Ansible を適用しないので，merge の後に手で適用します．
 - データは `/var/lib/uppies` (SQLite) にあります．このホストのバックアップは，まだ決めていません．
+- 公開は Cloudflare Tunnel 経由です (`cloudflared_connector`)．token は tofu の出力 `uppies_tunnel_token` を，vault の `vault_uppies_tunnel_token` に手でコピーします．Uppies が自分の停止を知らせる heartbeat の URL (`heartbeat_url_uppies`) も同様に，`vault_heartbeat_url_uppies` に入れます．
+- Tunnel は `/admin` と `/api` に 404 を返します．管理画面と API は，tailnet からだけ開けます．

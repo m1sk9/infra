@@ -1,0 +1,22 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Cloudflare Tunnel connector for Uppies
+After=docker.service network-online.target uppies.service
+Wants=network-online.target uppies.service
+Requires=docker.service
+
+[Service]
+EnvironmentFile={{ cloudflared_env_dir }}/cloudflared.env
+ExecStartPre=-/usr/bin/docker rm -f cloudflared
+# Host networking so that the tunnel's ingress target http://localhost:8080 is the
+# port Uppies publishes on this host. The connector only makes outbound
+# connections to Cloudflare, so the closed Lightsail firewall does not matter.
+ExecStart=/usr/bin/docker run --rm --name cloudflared --network host \
+  --memory {{ cloudflared_memory_limit }} --cap-drop ALL --security-opt no-new-privileges \
+  -e TUNNEL_TOKEN {{ cloudflared_image }} tunnel --no-autoupdate run
+ExecStop=/usr/bin/docker stop cloudflared
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
