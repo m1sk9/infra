@@ -33,12 +33,15 @@
     creates: "{{ uppies_host_swap_file }}"
   register: uppies_host_swap_created
 
+# Skipped in check mode: the file is only created by the task above, which does
+# not run there, and the file module cannot set a mode on a path that is absent.
 - name: "uppies host | Restrict the swap file"
   ansible.builtin.file:
     path: "{{ uppies_host_swap_file }}"
     mode: "0600"
     owner: root
     group: root
+  when: not ansible_check_mode
 
 - name: "uppies host | Format the swap file"
   ansible.builtin.command:
