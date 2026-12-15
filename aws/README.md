@@ -120,7 +120,7 @@ aws cloudformation deploy --profile <ManagementAdmin のプロファイル> --re
 `uppies` アカウントに，Lightsail のインスタンスを 1 つ置きます．
 
 - プランは `nano_3_0` (0.5 GB，2 vCPU，20 GB SSD，転送 1 TB，月 5 USD) です．IPv6 だけのプランは安いものの，GitHub など IPv4 だけのサービスに届かないため選んでいません．
-- ファイアウォールはすべて閉じています．公開は Cloudflare Tunnel (外向きの接続)，管理は Tailscale SSH だけなので，開けるポートがありません．
+- ファイアウォールは，実質すべて閉じています．公開は Cloudflare Tunnel (外向きの接続)，管理は Tailscale SSH だけなので，開けるポートがありません．ポートを空にすると Lightsail が既定の 22 と 80 を世界に開けるため，到達できない文書用アドレス (`192.0.2.1`) だけを許可する 1 件の規則で閉じています．
 - Docker，Uppies，cloudflared，swap は Ansible で入れます．このテンプレートは，マシンの作成と Tailscale への参加だけを行います．
 - スナップショット (AutoSnapshot) は付けていません．1 世代ごとにディスク全体が課金される場合，7 世代で月額が予算を超えるおそれがあるためです．バックアップの方法は別に決めます．
 
