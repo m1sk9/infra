@@ -114,14 +114,28 @@ backup_targets:
       - "..."
 ```
 
-現在の対象は次のとおりです．s1 は k3s に移行してホスト上に残すデータがなくなったため，対象はありません．
+現在の対象は次のとおりです．
 
 | ホスト | 対象 | 内容 |
 |---|---|---|
+| s1 | `otterwiki` | Otterwiki の Git リポジトリ (ページと履歴) と SQLite (ユーザー情報) |
 | s2 | `k3s` | k3s のデータストア (SQLite)，join トークン，CA，設定 |
 | s2 | `sealed-secrets-keys` | Sealed Secrets の秘密鍵．失うと Git 上の SealedSecret をすべて復号できなくなる |
 
 これ以外のクラスタの状態は ArgoCD が Git から再構築します．
+
+#### Otterwiki
+
+Otterwiki のデータは PVC の `/app-data` にあり，次の 2 つを `pre_commands` で取り出して restic に渡します．
+
+| 取り出すもの | 内容 |
+|---|---|
+| `db.sqlite` | ユーザー情報．稼働中に壊れないよう，Python の SQLite オンラインバックアップ API で取る |
+| `repository/` | ページの Markdown と履歴を持つ Git リポジトリ．Git のオブジェクトは不変なので，稼働中のコピーでも壊れにくい |
+
+- local-path の PVC のディレクトリ名は PVC の UID を含むため，パスはワイルドカードで指定します．`sqlite_dbs` と `paths` はワイルドカードを展開できないので，`pre_commands` で取っています．
+- s1 に `sqlite3` CLI は入れていません (`sqlite_dbs` を使う対象があるホストだけに入ります)．
+- restic の実行は週 1 回なので，失う可能性がある期間は最大で 1 週間です．
 
 ### 通知
 
