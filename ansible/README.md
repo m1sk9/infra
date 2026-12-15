@@ -254,15 +254,11 @@ CI / CD はホストへの経路を持ちません．以前は runner が Tailne
 ```fish
 cd ansible
 
-# 初回だけ．運用ユーザー m1sk9 がまだ無いため，Lightsail の既定ユーザーで接続する
-ansible-playbook playbooks/uppies.yml -e ansible_user=admin --check --diff
-ansible-playbook playbooks/uppies.yml -e ansible_user=admin
-
-# 2 回目以降
+ansible-playbook playbooks/uppies.yml --check --diff
 ansible-playbook playbooks/uppies.yml
 ```
 
-- 初回は Tailscale SSH の ACL が `admin` を許可している間だけ通ります ([`tailscale/policy.hujson`](../tailscale/policy.hujson))．`m1sk9` を作った後は，ACL から `admin` を外します．
+- 運用ユーザー `m1sk9` は，初回の適用で作りました．ホストを作り直した場合は，`m1sk9` がまだ無いので，Lightsail の既定ユーザーで接続する必要があります (`-e ansible_user=admin`)．そのときは，[`tailscale/policy.hujson`](../tailscale/policy.hujson) の `tag:uppies` の ssh ルールに，一時的に `admin` を足します．
 - Uppies は `0.0.0.0:8080` で待ち受けます．Lightsail のファイアウォールが外からの接続をすべて閉じているので，届くのは tailnet からだけです．管理画面は `http://dev-m1sk9-uppies:8080/admin` で開きます．
 - 管理者は，公開する前に自分で作成します．`/admin/setup` は，管理者がいない間は誰でも開けるためです．
 - イメージのタグは [`roles/uppies/defaults/main.yml`](./roles/uppies/defaults/main.yml) で固定しています．Renovate が更新の PR を作りますが，CD は Ansible を適用しないので，merge の後に手で適用します．
