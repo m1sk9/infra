@@ -4,8 +4,13 @@
 # only need `docker run`.
 - name: "docker | Install the engine"
   ansible.builtin.apt:
-    name: docker.io
+    name:
+      - docker.io
+      # The `docker` command itself; docker.io only recommends it.
+      - docker-cli
     state: present
+    # The other recommends pull in git, perl and needrestart, none of which this host needs.
+    install_recommends: false
     update_cache: true
     cache_valid_time: 3600
 
