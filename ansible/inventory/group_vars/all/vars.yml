@@ -14,7 +14,21 @@ r2_secret_access_key: "{{ vault_r2_secret_access_key }}"
 # entry here — the role itself needs no changes. Per target: `name` (used as
 # the restic --tag), optional `sqlite_dbs` (online-snapshotted via .backup),
 # and optional `paths` (files/dirs handed to restic as-is).
-backup_targets: []
+#
+# s1's list. s2 overrides it in host_vars/s2.yml.
+#
+# Otterwiki keeps its pages in a Git repository and its users in a SQLite file,
+# both in a local-path PVC. The directory is named after the PVC's UID, so the
+# path needs a glob, which `sqlite_dbs` and `paths` (both quoted) cannot expand;
+# hence pre_commands. The SQLite file is copied through Python's online backup
+# API because the sqlite3 CLI is only installed for `sqlite_dbs` targets. The
+# repository is copied as it is: Git objects are immutable, so a copy taken
+# while the app runs is low risk, unlike a live SQLite file.
+backup_targets:
+  - name: otterwiki
+    pre_commands:
+      - 'python3 -c "import glob, sqlite3, sys; src = sqlite3.connect(glob.glob(\"/var/lib/rancher/k3s/storage/pvc-*_otterwiki_otterwiki-data/db.sqlite\")[0]); src.backup(sqlite3.connect(sys.argv[1]))" "${snap_base}/otterwiki/db.sqlite"'
+      - 'cp -a "$(ls -d /var/lib/rancher/k3s/storage/pvc-*_otterwiki_otterwiki-data)/repository" "${snap_base}/otterwiki/repository"'
 
 # Ping URL for the backup heartbeat, consumed by the restic_backup role. Empty
 # disables the pings, so the role stays usable without Better Stack.

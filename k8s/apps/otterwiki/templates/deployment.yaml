@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otterwiki
+spec:
+  replicas: 1
+  # Recreate, never a rolling update: the data directory holds a Git repository
+  # and a SQLite file that two instances must not write at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: otterwiki
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: otterwiki
+    spec:
+      # Fixed to s1: the local-path PVC lives on that node's disk.
+      nodeSelector:
+        m1sk9.dev/pool: apps
+      containers:
+        - name: app
+          image: redimp/otterwiki:2.28.0
+          envFrom:
+            - secretRef:
+                name: otterwiki-env
+          env:
+            # Settings are read from the environment, which also locks them in the
+            # admin UI, so the Git history of this file stays the source of truth.
+            - name: AUTH_METHOD
+              value: "SIMPLE"
+            # Reads are public; writing needs an approved account.
+            - name: READ_ACCESS
+              value: "ANONYMOUS"
+            - name: WRITE_ACCESS
+              value: "APPROVED"
+            - name: ATTACHMENT_ACCESS
+              value: "ANONYMOUS"
+            # No SMTP is configured, so confirmation mails and approval notices
+            # could never be delivered; the admin approves accounts by hand.
+            - name: AUTO_APPROVAL
+              value: "false"
+            - name: EMAIL_NEEDS_CONFIRMATION
+              value: "false"
+            # Only this address becomes admin on registration, instead of whoever
+            # registers first.
+            - name: ADMIN_USER_EMAIL
+              value: "me@m1sk9.dev"
+            - name: DISABLE_REGISTRATION
+              value: "false"
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /-/healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /-/healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /app-data
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: otterwiki-data
