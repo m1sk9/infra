@@ -33,7 +33,7 @@
     owner: root
     group: root
   notify:
-    - Reload systemd
+    - Reload systemd (cloudflared_connector)
     - Restart cloudflared
 
 - name: "cloudflared | Flush handlers so the unit is loaded before it is enabled"

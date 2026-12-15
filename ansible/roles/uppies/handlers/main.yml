@@ -1,5 +1,7 @@
 ---
-- name: Reload systemd
+# Named per role on purpose: handlers share one namespace per play, so a second
+# role with the same name replaces this one and moves it after the restart handler.
+- name: Reload systemd (uppies)
   ansible.builtin.systemd_service:
     daemon_reload: true
   when: not ansible_check_mode
