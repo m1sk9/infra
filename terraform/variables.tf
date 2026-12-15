@@ -17,13 +17,6 @@ variable "github_client_secret" {
   sensitive   = true
 }
 
-variable "betteruptime_api_token" {
-  description = "A Better Stack Uptime API token"
-  type        = string
-  sensitive   = true
-  ephemeral   = true
-}
-
 # Why the two leak_alert variables are not ephemeral like the API tokens above:
 # their values are written into Worker secret bindings, which Terraform keeps in
 # state, and ephemeral values cannot flow into a stored attribute.
