@@ -74,3 +74,16 @@ resource "betteruptime_heartbeat" "pythia" {
   grace  = 180
   email  = true
 }
+
+# Uppies watching itself from the outside.
+#
+# Uppies is the monitor, so nothing it runs can tell that it has stopped. It
+# requests this URL every minute (-heartbeat-url) and Better Stack raises the
+# incident when the requests stop. This is the one Better Stack check that has to
+# survive the move to Uppies.
+resource "betteruptime_heartbeat" "uppies" {
+  name   = "uppies"
+  period = 300 # pinged every minute, so this tolerates several missed requests
+  grace  = 120
+  email  = true
+}

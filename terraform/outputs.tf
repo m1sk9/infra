@@ -48,6 +48,12 @@ output "heartbeat_url_honeypot" {
   sensitive   = true
 }
 
+output "heartbeat_url_uppies" {
+  description = "Better Stack heartbeat URL that the Uppies host pings"
+  value       = betteruptime_heartbeat.uppies.url
+  sensitive   = true
+}
+
 output "heartbeat_url_pythia" {
   description = "Better Stack heartbeat URL for pythia"
   value       = betteruptime_heartbeat.pythia.url
@@ -74,6 +80,17 @@ output "k8s_tunnel_token" {
     a = local.cloudflare_account_id
     t = cloudflare_zero_trust_tunnel_cloudflared.k8s.id
     s = var.k8s_tunnel_secret
+  }))
+  sensitive = true
+}
+
+output "uppies_tunnel_token" {
+  description = "Connector token for the Uppies Cloudflare Tunnel"
+  # Built here for the same reason as k8s_tunnel_token.
+  value = base64encode(jsonencode({
+    a = local.cloudflare_account_id
+    t = cloudflare_zero_trust_tunnel_cloudflared.uppies.id
+    s = var.uppies_tunnel_secret
   }))
   sensitive = true
 }
