@@ -23,6 +23,7 @@ AWS Organizations の組織に，3 つのアカウントがあります．
 | [`bootstrap.yaml`](./bootstrap.yaml) | CloudFormation テンプレート．GitHub の OIDC provider，state のバケット，Role `tf-plan` / `tf-apply` | `tfstate` (stack `tfstate-bootstrap`) |
 | [`billing-alerts.yaml`](./billing-alerts.yaml) | CloudFormation テンプレート．予算 `monthly-cost` と `uppies-monthly-cost`，予算超過時の Budget Action，Cost Anomaly Detection の即時通知，通知先の SNS topic `billing-alerts` | 管理アカウントの `us-east-1` (stack `billing-alerts`) |
 | [`management/scp-tfstate-guardrail.json`](./management/scp-tfstate-guardrail.json) | `tfstate` に付ける SCP | 管理アカウント (Organizations) |
+| [`uppies.yaml`](./uppies.yaml) | CloudFormation テンプレート．Uppies を動かす Lightsail のインスタンス (`nano_3_0`，月 5 USD，Debian 13) と，Tailscale への参加 | `uppies` の `ap-northeast-1` (stack `uppies`) |
 | [`management/scp-uppies-guardrail.json`](./management/scp-uppies-guardrail.json) | `uppies` に付ける SCP | 管理アカウント (Organizations) |
 | [`management/scp-uppies-freeze.json`](./management/scp-uppies-freeze.json) | 予算の超過時に `uppies` へ自動で付ける SCP．Lightsail の新規作成を拒否する | 管理アカウント (Organizations．付与は Budget Action) |
 | [`management/permission-set-tfstate-read.json`](./management/permission-set-tfstate-read.json) | permission set `TfStateRead` のインラインポリシー | 管理アカウント (IAM Identity Center) |
@@ -113,6 +114,28 @@ aws cloudformation deploy --profile <ManagementAdmin のプロファイル> --re
 - `TfStateAdmin` 以外が，S3 の公開ブロックを変更することを拒否します．
 
 `tfstate` で別のサービスを使う場合は，先に SCP の `NotAction` に追加してください．
+
+## Uppies のインスタンス
+
+`uppies` アカウントに，Lightsail のインスタンスを 1 つ置きます．
+
+- プランは `nano_3_0` (0.5 GB，2 vCPU，20 GB SSD，転送 1 TB，月 5 USD) です．IPv6 だけのプランは安いものの，GitHub など IPv4 だけのサービスに届かないため選んでいません．
+- ファイアウォールはすべて閉じています．公開は Cloudflare Tunnel (外向きの接続)，管理は Tailscale SSH だけなので，開けるポートがありません．
+- Docker，Uppies，cloudflared，swap は Ansible で入れます．このテンプレートは，マシンの作成と Tailscale への参加だけを行います．
+- スナップショット (AutoSnapshot) は付けていません．1 世代ごとにディスク全体が課金される場合，7 世代で月額が予算を超えるおそれがあるためです．バックアップの方法は別に決めます．
+
+deploy の前に，[Tailscale の管理画面](https://login.tailscale.com/admin/settings/keys)で auth key を作ります．Reusable と Ephemeral はオフにし，タグ `tag:uppies` を付けます．タグは先に ACL ([`tailscale/policy.hujson`](../tailscale/policy.hujson)) に追加しておく必要があります．
+
+```fish
+aws sso login --profile uppies-admin
+aws cloudformation deploy --profile uppies-admin --region ap-northeast-1 \
+    --stack-name uppies --template-file aws/uppies.yaml \
+    --parameter-overrides TailscaleAuthKey=<auth key>
+aws cloudformation update-termination-protection --profile uppies-admin --region ap-northeast-1 \
+    --stack-name uppies --enable-termination-protection
+```
+
+Tailnet Lock が有効なため，参加したノードは署名するまで通信できません．deploy の後に，署名できるノードから `tailscale lock sign <ノードキー>` を実行します．
 
 ## SCP (`uppies-guardrail`)
 
