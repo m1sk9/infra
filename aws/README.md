@@ -21,9 +21,10 @@ AWS Organizations の組織に，3 つのアカウントがあります．
 | パス | 内容 | 適用先 |
 |---|---|---|
 | [`bootstrap.yaml`](./bootstrap.yaml) | CloudFormation テンプレート．GitHub の OIDC provider，state のバケット，Role `tf-plan` / `tf-apply` | `tfstate` (stack `tfstate-bootstrap`) |
-| [`billing-alerts.yaml`](./billing-alerts.yaml) | CloudFormation テンプレート．予算 `monthly-cost`，Cost Anomaly Detection の即時通知，通知先の SNS topic `billing-alerts` | 管理アカウントの `us-east-1` (stack `billing-alerts`) |
+| [`billing-alerts.yaml`](./billing-alerts.yaml) | CloudFormation テンプレート．予算 `monthly-cost` と `uppies-monthly-cost`，予算超過時の Budget Action，Cost Anomaly Detection の即時通知，通知先の SNS topic `billing-alerts` | 管理アカウントの `us-east-1` (stack `billing-alerts`) |
 | [`management/scp-tfstate-guardrail.json`](./management/scp-tfstate-guardrail.json) | `tfstate` に付ける SCP | 管理アカウント (Organizations) |
 | [`management/scp-uppies-guardrail.json`](./management/scp-uppies-guardrail.json) | `uppies` に付ける SCP | 管理アカウント (Organizations) |
+| [`management/scp-uppies-freeze.json`](./management/scp-uppies-freeze.json) | 予算の超過時に `uppies` へ自動で付ける SCP．Lightsail の新規作成を拒否する | 管理アカウント (Organizations．付与は Budget Action) |
 | [`management/permission-set-tfstate-read.json`](./management/permission-set-tfstate-read.json) | permission set `TfStateRead` のインラインポリシー | 管理アカウント (IAM Identity Center) |
 
 ### `tf-plan` と `tf-apply`
@@ -85,8 +86,22 @@ aws sso-admin provision-permission-set --profile <ManagementAdmin のプロフ�
 ```fish
 aws cloudformation deploy --profile <ManagementAdmin のプロファイル> --region us-east-1 \
     --stack-name billing-alerts --template-file aws/billing-alerts.yaml \
-    --parameter-overrides WebhookEndpoint=https://aws-alert.<サブドメイン>.workers.dev/
+    --capabilities CAPABILITY_NAMED_IAM \
+    --parameter-overrides WebhookEndpoint=https://aws-alert.<サブドメイン>.workers.dev/ \
+    UppiesAccountId=<uppies のアカウント ID> FreezePolicyId=<uppies-freeze の ID>
 ```
+
+予算は 2 つあります．
+
+| 予算 | 対象 | 通知 |
+|---|---|---|
+| `monthly-cost` | 組織全体．月 10 USD | 実績 80%，予測 100% |
+| `uppies-monthly-cost` | `uppies` アカウントだけ．月 10 USD | 実績 50% と 80%，予測 100% |
+
+`uppies-monthly-cost` の実績が 15 USD を超えると，Budget Action が SCP `uppies-freeze` を `uppies` に自動で付け，Lightsail の新規作成を拒否します．既存のインスタンスは止まりません．AWS には使用額の上限がなく，Budget Action が止められるのは EC2 と RDS だけで，Lightsail は対象外のためです．解除するには，管理アカウントから `uppies-freeze` を外します．
+
+- action-enabled の予算は，最初の 2 つまで無料です．この構成では 1 つです．
+- 予算の請求データには，数時間から 1 日ほどの遅れがあります．
 
 ## SCP (`tfstate-guardrail`)
 
@@ -121,10 +136,15 @@ aws organizations create-policy --profile <ManagementAdmin のプロファイル
     --content file://aws/management/scp-uppies-guardrail.json
 aws organizations attach-policy --profile <ManagementAdmin のプロファイル> \
     --policy-id <uppies-guardrail の ID> --target-id <uppies のアカウント ID>
+aws organizations create-policy --profile <ManagementAdmin のプロファイル> \
+    --type SERVICE_CONTROL_POLICY --name uppies-freeze --description "uppies freeze (attached by Budget Action)" \
+    --content file://aws/management/scp-uppies-freeze.json
 ```
+
+`uppies-freeze` は，作るだけで付けません．予算の超過時に，Budget Action が自動で付けます．
 
 続けて，次の作業を手元で行います．
 
 1. IAM Identity Center で permission set `UppiesAdmin` (`AdministratorAccess`) を作り，`uppies` に割り当てます．
 2. `tfstate` と同じ手順で，root の認証情報を削除します．
-3. 予算が組織全体で 10 USD になるよう，`billing-alerts` の stack を再 deploy します．
+3. `billing-alerts` の stack を再 deploy します (組織全体の予算の変更と，`uppies` の予算と Budget Action の追加)．`UppiesAccountId` と `FreezePolicyId` を渡します (「請求の通知」のコマンドを参照)．
