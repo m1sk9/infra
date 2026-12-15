@@ -27,7 +27,7 @@
     owner: root
     group: root
   notify:
-    - Reload systemd
+    - Reload systemd (uppies)
     - Restart uppies
 
 - name: "uppies | Flush handlers so the unit is loaded before it is enabled"
