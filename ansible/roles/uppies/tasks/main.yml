@@ -7,25 +7,17 @@
     owner: "{{ uppies_uid }}"
     group: "{{ uppies_uid }}"
 
-- name: "uppies | Create the env directory"
+# The env file held a heartbeat URL, which is a credential; it is removed from hosts
+# that had it. Drop these two tasks once the host has been applied.
+- name: "uppies | Remove the old env file"
   ansible.builtin.file:
-    path: "{{ uppies_env_dir }}"
-    state: directory
-    mode: "0755"
-    owner: root
-    group: root
+    path: /etc/uppies/uppies.env
+    state: absent
 
-# Kept out of the unit file because the URL is a credential: anyone holding it
-# can report Uppies as alive.
-- name: "uppies | Deploy the env file"
-  ansible.builtin.template:
-    src: uppies.env.j2
-    dest: "{{ uppies_env_dir }}/uppies.env"
-    mode: "0600"
-    owner: root
-    group: root
-  no_log: true
-  notify: Restart uppies
+- name: "uppies | Remove the old env directory"
+  ansible.builtin.file:
+    path: /etc/uppies
+    state: absent
 
 - name: "uppies | Deploy the systemd unit"
   ansible.builtin.template:

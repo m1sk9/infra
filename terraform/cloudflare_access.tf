@@ -130,7 +130,7 @@ data "cloudflare_zero_trust_organization" "this" {
   account_id = local.cloudflare_account_id
 }
 
-# Uptime probe access for ArgoCD and Grafana health endpoints
+# Uptime probe access for ArgoCD and Grafana health endpoints (probed by Uppies)
 #
 # Why a service token at all: Access answers unauthenticated requests at the edge
 # with a redirect to the IdP, before the origin is ever consulted. An external
@@ -149,8 +149,9 @@ data "cloudflare_zero_trust_organization" "this" {
 # signed in as an admin — non_identity admits service tokens only.
 resource "cloudflare_zero_trust_access_service_token" "uptime" {
   account_id = local.cloudflare_account_id
-  name       = "betterstack-uptime"
-  duration   = "8760h" # 1 year; rotate by bumping client_secret_version
+  # The name predates the move to Uppies; renaming would only churn a live credential.
+  name     = "betterstack-uptime"
+  duration = "8760h" # 1 year; rotate by bumping client_secret_version
 
   # Why the previous secret expires in the past instead of after a grace period:
   # version 1 sat in HCP Terraform state during the December 2026 breach, so it
@@ -161,7 +162,7 @@ resource "cloudflare_zero_trust_access_service_token" "uptime" {
 
 resource "cloudflare_zero_trust_access_policy" "uptime_probe" {
   account_id = local.cloudflare_account_id
-  name       = "Allow Better Stack uptime probe"
+  name       = "Allow uptime probe"
   decision   = "non_identity"
 
   include = [{
@@ -203,7 +204,7 @@ resource "cloudflare_zero_trust_access_application" "grafana_health" {
 # own login, which is why it is admitted to the whole hostname rather than scoped
 # to /api like the health probes.
 #
-# Why a separate token from `uptime`: that one is stored in Better Stack, this one
+# Why a separate token from `uptime`: that one is stored in Uppies, this one
 # on a workstation; keeping them apart lets either be revoked without the other.
 resource "cloudflare_zero_trust_access_service_token" "grafana_mcp" {
   account_id = local.cloudflare_account_id

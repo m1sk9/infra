@@ -24,7 +24,6 @@ Managed infrastructure for my open source projects.
 
 - [`terraform`](./terraform/README.md)
   - `m1sk9.dev` の Cloudflare リソース (DNS，Tunnel，Access，Workers，R2 など) の IaC 管理．
-  - Better Stack の死活監視を OpenTofu で管理します．
 
 <sub>
     Published under Zero-Clause BSD

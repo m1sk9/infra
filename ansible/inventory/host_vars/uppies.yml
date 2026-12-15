@@ -1,5 +1,4 @@
 ---
-# Values from the tofu outputs of the same names, copied into the vault by hand
-# (Ansible cannot read the state), like the other heartbeat URLs.
+# The tofu output of the same name, copied into the vault by hand (Ansible cannot
+# read the state).
 cloudflared_tunnel_token: "{{ vault_uppies_tunnel_token }}"
-uppies_heartbeat_url: "{{ vault_heartbeat_url_uppies }}"

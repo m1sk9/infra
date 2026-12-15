@@ -3,11 +3,7 @@
 # CD, so a bump has to be applied by hand after merge.
 uppies_image: "ghcr.io/schmayterling/uppies:1.0.0"
 uppies_data_dir: /var/lib/uppies
-uppies_env_dir: /etc/uppies
 # UID of the distroless `nonroot` user the image runs as.
 uppies_uid: 65532
 uppies_port: 8080
 uppies_memory_limit: 256m
-# Ping URL that Uppies requests every minute so that an outside service notices
-# when Uppies itself stops. Empty disables it.
-uppies_heartbeat_url: ""

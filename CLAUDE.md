@@ -10,7 +10,7 @@ IaC for m1sk9's self-hosted infrastructure. Five independent layers live side by
 
 | Directory | What it manages | How it is applied |
 |---|---|---|
-| `terraform/` | Cloudflare (DNS, Tunnel, Access, Workers, R2, rulesets, zone settings) and Better Stack (heartbeats, HTTP monitors, status page) | OpenTofu with state in S3, CD on merge |
+| `terraform/` | Cloudflare (DNS, Tunnel, Access, Workers, R2, rulesets, zone settings) | OpenTofu with state in S3, CD on merge |
 | `aws/` | The OpenTofu state bucket and the GitHub OIDC roles (`tfstate` account), plus the org-level SCP and permission set they rely on | By hand: `aws cloudformation deploy` with the `TfStateAdmin` SSO role |
 | `ansible/` | Host-level config on s1 / s2: restic backups, heartbeat timers, k3s bootstrap | By hand from the owner's machine on the tailnet; CI only runs `--syntax-check` |
 | `k8s/` | Workloads on the k3s cluster (s2 = server, s1 = agent) | ArgoCD syncs `k8s/apps/*` from `main` |
@@ -18,7 +18,7 @@ IaC for m1sk9's self-hosted infrastructure. Five independent layers live side by
 
 **Merging to `main` is a production deploy for every layer except Ansible** — CD runs `tofu apply` and the ACL apply, and ArgoCD picks up `k8s/` changes. Ansible changes must be applied by hand after merge: CI/CD holds no tailnet access, so a leaked GitHub secret cannot reach the hosts and Tailnet Lock needs no signed CI keys. There is no `paths` gating: every PR runs every CI job.
 
-Hosts are reachable only inside the tailnet (MagicDNS `dev-m1sk9-s1`, `dev-m1sk9-s2`); nothing outside can poll them, so liveness is push-based (systemd timers → Better Stack heartbeats).
+Hosts are reachable only inside the tailnet (MagicDNS `dev-m1sk9-s1`, `dev-m1sk9-s2`); nothing outside can poll them, so liveness is push-based (systemd timers → Uppies push monitors).
 
 ## Documentation
 
@@ -92,9 +92,14 @@ kubeseal --cert k8s/bootstrap/sealed-secrets-cert.pem --format yaml < secret.yam
 ### Terraform
 
 - Flat root module, one file per resource family. Cloudflare account/zone IDs are hard-coded in `main.tf` locals (not secrets).
-- Some Better Stack settings (status page "Advanced settings") cannot be written via API on the free plan; they are deliberately left out of Terraform. The status page Personalization (design / theme / layout) is left to the dashboard by choice; heartbeats, monitors, sections and status page resources stay in Terraform.
 - State lives in S3 (`backend "s3"` with `use_lockfile`). CI assumes `tf-plan` (state read + lock) and holds a read-only Cloudflare token, because PR workflows run for every same-repo branch including Renovate's; CD's `terraform-apply` runs in the `terraform` environment (main only) with `tf-apply` and the write token. `TF_VAR_*` are set on the plan/apply steps only, never job-wide.
 - `k8s_tunnel_token` is assembled from `var.k8s_tunnel_secret` instead of the token data source: that endpoint accepts write permissions only, which the plan token lacks.
+
+### Uppies
+
+- The status page (`status.m1sk9.dev`) and every monitor live in Uppies on a Lightsail host (`aws/uppies.yaml`, `ansible/playbooks/uppies.yml`). They are configured in its admin UI (or API), not in Terraform: Uppies has no provider, so its state is the SQLite file on the host and is not backed up yet.
+- The public hostnames go through the `uppies` Cloudflare Tunnel (`terraform/cloudflare_tunnel_uppies.tf`) with `/admin` and `/api` answered 404 at the edge; the admin UI is reached over the tailnet only. `status-next.m1sk9.dev` stays as the push endpoint: the vault's push URLs point at it.
+- Nothing outside the host watches Uppies, by choice: Better Stack was retired rather than kept as a watchdog.
 
 ### AWS
 
