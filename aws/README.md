@@ -141,7 +141,7 @@ Tailnet Lock が有効なため，参加したノードは署名するまで通�
 
 `uppies` でできることを，Lightsail の運用に必要な範囲に絞っています．
 
-- Lightsail，IAM，STS，CloudFormation と，閲覧系の一部以外のサービスを拒否します．
+- Lightsail，IAM，STS，CloudFormation，KMS (鍵の作成・削除を除く) と，閲覧系の一部以外のサービスを拒否します．Lightsail がインスタンスのディスクの暗号化に KMS を使うため，KMS を許可しています．
 - `ap-northeast-1` 以外のリージョンを拒否します (グローバルサービスを除く)．
 - IAM ユーザー，access key，ログインパスワードの作成を拒否します．
 
