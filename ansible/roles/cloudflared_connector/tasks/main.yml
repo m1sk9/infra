@@ -1,0 +1,47 @@
+---
+- name: "cloudflared | Require the tunnel token"
+  ansible.builtin.assert:
+    that: cloudflared_tunnel_token | length > 0
+    fail_msg: cloudflared_tunnel_token is empty; copy the uppies_tunnel_token output into the vault
+    quiet: true
+
+- name: "cloudflared | Create the env directory"
+  ansible.builtin.file:
+    path: "{{ cloudflared_env_dir }}"
+    state: directory
+    mode: "0755"
+    owner: root
+    group: root
+
+# The token is read by `docker run -e TUNNEL_TOKEN` from the unit's environment,
+# so it appears neither in the unit file nor on the command line.
+- name: "cloudflared | Deploy the env file"
+  ansible.builtin.template:
+    src: cloudflared.env.j2
+    dest: "{{ cloudflared_env_dir }}/cloudflared.env"
+    mode: "0600"
+    owner: root
+    group: root
+  no_log: true
+  notify: Restart cloudflared
+
+- name: "cloudflared | Deploy the systemd unit"
+  ansible.builtin.template:
+    src: cloudflared.service.j2
+    dest: /etc/systemd/system/cloudflared.service
+    mode: "0644"
+    owner: root
+    group: root
+  notify:
+    - Reload systemd
+    - Restart cloudflared
+
+- name: "cloudflared | Flush handlers so the unit is loaded before it is enabled"
+  ansible.builtin.meta: flush_handlers
+
+- name: "cloudflared | Enable and start the service"
+  ansible.builtin.systemd_service:
+    name: cloudflared
+    enabled: true
+    state: started
+  when: not ansible_check_mode
