@@ -47,8 +47,10 @@ spec:
             # registers first.
             - name: ADMIN_USER_EMAIL
               value: "me@m1sk9.dev"
+            # Registration is closed once the admin exists, because the wiki is
+            # public and open sign-ups would only collect spam accounts.
             - name: DISABLE_REGISTRATION
-              value: "false"
+              value: "true"
           ports:
             - name: http
               containerPort: 80

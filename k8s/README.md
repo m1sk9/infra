@@ -127,4 +127,5 @@ Otterwiki の PVC (`otterwiki-data`) は，Wiki の本文 (Git リポジトリ) 
 ## アクセス
 
 - Prometheus や Loki など，クラスタ内でしか使わないコンポーネントには Tailscale 経由でのみアクセスできます．
+- Otterwiki (`wiki.m1sk9.dev`) は Cloudflare Tunnel で公開しており，Access は掛けていません．閲覧は誰でもでき，編集は Otterwiki のログインが必要です．新規登録は閉じています (`DISABLE_REGISTRATION`)．Tunnel と DNS は [`terraform/`](../terraform/README.md) で管理しています．
 - ArgoCD (`argocd.m1sk9.dev`) と Grafana (`grafana.m1sk9.dev`) は他の管理者も使います．そのため Cloudflare Tunnel を通し，Cloudflare Access (Passkey) で保護しています．さらに各アプリは Access を OIDC プロバイダーとして使い，ログインしたメールアドレスからロールを決めています．Tunnel と Access は [`terraform/`](../terraform/README.md) で管理しています．
