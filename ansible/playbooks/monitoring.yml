@@ -1,5 +1,5 @@
 ---
-- name: Configure Better Stack heartbeat senders
+- name: Configure heartbeat senders
   hosts: s1:s2
   become: true
   tasks:

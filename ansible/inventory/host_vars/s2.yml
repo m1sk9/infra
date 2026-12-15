@@ -1,7 +1,6 @@
 ---
 # Heartbeats for the bots that run on k3s, pushed from s2 because that is where
-# `k3s kubectl` works. The URLs are the same Better Stack heartbeats the Docker
-# era used, so nothing changes on the Better Stack side.
+# `k3s kubectl` works. The URLs are the push URLs of the Uppies monitors.
 #
 # Why a Deployment's availableReplicas rather than looking at the node: it goes to
 # 0 when the Pod is Pending (s1 down), crash-looping or failing its readiness
@@ -39,6 +38,13 @@ heartbeat_targets:
     oncalendar: "*:0/3"
     check_command: "test \"$(k3s kubectl -n pythia get deployment pythia -o jsonpath='{.status.availableReplicas}')\" = 1"
 
+  # Pings twice a day while the last good backup is under 8 days old; see the same
+  # target in group_vars.
+  - name: backup
+    url: "{{ vault_heartbeat_url_backup_s2 }}"
+    oncalendar: "*-*-* 00/12:20:00"
+    check_command: 'test "$(( $(date +%s) - $(stat -c %Y {{ restic_success_marker }}) ))" -lt 691200'
+
 # --- Backups ---
 # What Git cannot restore: the cluster CA, join token and datastore, and the Sealed
 # Secrets keys (without them every SealedSecret in Git is unreadable). Everything
@@ -47,7 +53,6 @@ heartbeat_targets:
 #
 # The keys are exported with a pre_command because they live in the API, not on
 # disk; the export lands in the target's scratch directory, which is created 0700.
-backup_heartbeat_url: "{{ vault_heartbeat_url_backup_s2 }}"
 
 # Half an hour after s1: both hosts share one repository, and `restic forget --prune`
 # takes an exclusive lock that would make the other host's backup fail.

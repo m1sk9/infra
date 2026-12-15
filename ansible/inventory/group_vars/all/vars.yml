@@ -30,19 +30,21 @@ backup_targets:
       - 'python3 -c "import glob, sqlite3, sys; src = sqlite3.connect(glob.glob(\"/var/lib/rancher/k3s/storage/pvc-*_otterwiki_otterwiki-data/db.sqlite\")[0]); src.backup(sqlite3.connect(sys.argv[1]))" "${snap_base}/otterwiki/db.sqlite"'
       - 'cp -a "$(ls -d /var/lib/rancher/k3s/storage/pvc-*_otterwiki_otterwiki-data)/repository" "${snap_base}/otterwiki/repository"'
 
-# Ping URL for the backup heartbeat, consumed by the restic_backup role. Empty
-# disables the pings, so the role stays usable without Better Stack.
-backup_heartbeat_url: "{{ vault_heartbeat_url_backup }}"
+# Touched by infra-backup.service when a run succeeds. It lives here, not in the
+# role defaults, because the heartbeat targets below read it and they are rendered
+# by a play that does not include the restic role.
+restic_success_marker: /var/lib/infra-backup/last-success
 
-# --- Better Stack heartbeats (push monitoring) ---
+# --- Heartbeats (push monitoring, reported to Uppies) ---
 # Targets consumed by the heartbeat role. Nothing outside can poll s1, so each
 # entry is a systemd timer that reports outward instead. Per target: `name` (used
-# for the unit and file names), `url` (the Better Stack ping endpoint, from the
-# vault), `oncalendar` (systemd schedule) and an optional `check_command` run
-# before the ping — a non-zero exit reports to <url>/fail with its output.
+# for the unit and file names), `url` (the Uppies push URL, from the vault),
+# `oncalendar` (systemd schedule) and an optional `check_command` run before the
+# ping — a non-zero exit skips the ping, and the monitor goes down once its
+# interval has passed.
 #
-# The periods configured on the Better Stack side tolerate one missed run, so a
-# single dropped ping is not an incident.
+# The intervals set on the Uppies monitors are twice the timer period, so a single
+# dropped ping is not an incident.
 #
 # This is s1's list. The bots run on k3s now, so their checks live on s2, where
 # `k3s kubectl` is available — see inventory/host_vars/s2.yml.
@@ -51,3 +53,10 @@ heartbeat_targets:
     url: "{{ vault_heartbeat_url_s1_host }}"
     oncalendar: "*:0/2"
     # No check_command: the ping arriving at all is the signal.
+
+  # The backup runs weekly but Uppies accepts a report interval of one day at most,
+  # so this pings twice a day while the last good run is under 8 days old.
+  - name: backup
+    url: "{{ vault_heartbeat_url_backup }}"
+    oncalendar: "*-*-* 00/12:20:00"
+    check_command: 'test "$(( $(date +%s) - $(stat -c %Y {{ restic_success_marker }}) ))" -lt 691200'
