@@ -4,15 +4,16 @@ OpenTofu ([`terraform/`](../terraform/README.md)) の state を置く AWS の構
 
 ## 構成
 
-AWS Organizations の組織に，2 つのアカウントがあります．
+AWS Organizations の組織に，3 つのアカウントがあります．
 
 | アカウント | 用途 |
 |---|---|
 | 管理アカウント | 組織，IAM Identity Center，SCP の管理だけに使います．リソースは置きません (SCP が効かないため)． |
 | `tfstate` | state のバケットと，GitHub Actions 用の IAM Role を置きます． |
+| `uppies` | ステータスページと死活監視の [Uppies](https://github.com/schmayterling/uppies) を動かす Lightsail のインスタンスを置きます． |
 
 - 人のアクセスは IAM Identity Center (organization instance，`ap-northeast-1`) だけです．IAM ユーザーと access key は作りません．
-- `tfstate` には root の認証情報がありません (Root access management で一元管理)．
+- `tfstate` と `uppies` には root の認証情報がありません (Root access management で一元管理)．
 - 予算は組織全体で月 10 USD (Lightsail の最小プランと，余裕を見た額) で，超えそうになるとメールと Discord で通知されます (下の「請求の通知」を参照)．
 
 ## ファイル
@@ -22,6 +23,7 @@ AWS Organizations の組織に，2 つのアカウントがあります．
 | [`bootstrap.yaml`](./bootstrap.yaml) | CloudFormation テンプレート．GitHub の OIDC provider，state のバケット，Role `tf-plan` / `tf-apply` | `tfstate` (stack `tfstate-bootstrap`) |
 | [`billing-alerts.yaml`](./billing-alerts.yaml) | CloudFormation テンプレート．予算 `monthly-cost`，Cost Anomaly Detection の即時通知，通知先の SNS topic `billing-alerts` | 管理アカウントの `us-east-1` (stack `billing-alerts`) |
 | [`management/scp-tfstate-guardrail.json`](./management/scp-tfstate-guardrail.json) | `tfstate` に付ける SCP | 管理アカウント (Organizations) |
+| [`management/scp-uppies-guardrail.json`](./management/scp-uppies-guardrail.json) | `uppies` に付ける SCP | 管理アカウント (Organizations) |
 | [`management/permission-set-tfstate-read.json`](./management/permission-set-tfstate-read.json) | permission set `TfStateRead` のインラインポリシー | 管理アカウント (IAM Identity Center) |
 
 ### `tf-plan` と `tf-apply`
@@ -42,6 +44,7 @@ AWS Organizations の組織に，2 つのアカウントがあります．
 | `ManagementAdmin` | 管理アカウント | 組織の管理 |
 | `TfStateAdmin` | `tfstate` | stack の deploy，state の移行，`force-unlock` |
 | `TfStateRead` | `tfstate` | 手元での `tofu output` |
+| `UppiesAdmin` | `uppies` | Lightsail の stack の deploy．AWS 管理ポリシー `AdministratorAccess` を付け，できることは SCP で絞る |
 
 ## 適用
 
@@ -95,3 +98,33 @@ aws cloudformation deploy --profile <ManagementAdmin のプロファイル> --re
 - `TfStateAdmin` 以外が，S3 の公開ブロックを変更することを拒否します．
 
 `tfstate` で別のサービスを使う場合は，先に SCP の `NotAction` に追加してください．
+
+## SCP (`uppies-guardrail`)
+
+`uppies` でできることを，Lightsail の運用に必要な範囲に絞っています．
+
+- Lightsail，IAM，STS，CloudFormation と，閲覧系の一部以外のサービスを拒否します．
+- `ap-northeast-1` 以外のリージョンを拒否します (グローバルサービスを除く)．
+- IAM ユーザー，access key，ログインパスワードの作成を拒否します．
+
+`uppies` で別のサービスを使う場合は，先に SCP の `NotAction` に追加してください．
+
+## `uppies` アカウントの作成
+
+管理アカウント (`ManagementAdmin`) から AWS CLI で作ります．メールアドレスは組織内で一意であり，受信できる必要があります．
+
+```fish
+aws organizations create-account --profile <ManagementAdmin のプロファイル> \
+    --account-name uppies.m1sk9.dev --email <root 用のメールアドレス>
+aws organizations create-policy --profile <ManagementAdmin のプロファイル> \
+    --type SERVICE_CONTROL_POLICY --name uppies-guardrail --description "uppies guardrail" \
+    --content file://aws/management/scp-uppies-guardrail.json
+aws organizations attach-policy --profile <ManagementAdmin のプロファイル> \
+    --policy-id <uppies-guardrail の ID> --target-id <uppies のアカウント ID>
+```
+
+続けて，次の作業を手元で行います．
+
+1. IAM Identity Center で permission set `UppiesAdmin` (`AdministratorAccess`) を作り，`uppies` に割り当てます．
+2. `tfstate` と同じ手順で，root の認証情報を削除します．
+3. 予算が組織全体で 10 USD になるよう，`billing-alerts` の stack を再 deploy します．
