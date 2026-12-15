@@ -32,11 +32,19 @@ Resources:
       # 5 USD a month, 0.5 GB, with IPv4 included. The IPv6-only bundles are
       # cheaper but cannot reach IPv4-only hosts such as GitHub.
       BundleId: nano_3_0
-      # Why no ports: nothing connects in. The status page is served through a
-      # Cloudflare Tunnel (outbound) and the host is managed over Tailscale SSH.
-      # With no open port, transfer overage from direct hits is not possible.
+      # Why a single rule for an unroutable address instead of no ports: an empty
+      # list counts as "unspecified" and Lightsail then opens 22 and 80 to the
+      # world (seen on the first deploy). 192.0.2.1 is a documentation address
+      # that nobody can send from, so the rule closes the firewall in effect.
+      # Nothing needs to connect in: the status page goes out through a
+      # Cloudflare Tunnel and the host is managed over Tailscale SSH.
       Networking:
-        Ports: []
+        Ports:
+          - Protocol: tcp
+            FromPort: 22
+            ToPort: 22
+            Cidrs:
+              - 192.0.2.1/32
       UserData: !Sub |
         #!/bin/sh
         set -eu
