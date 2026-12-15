@@ -13,7 +13,7 @@ AWS Organizations の組織に，2 つのアカウントがあります．
 
 - 人のアクセスは IAM Identity Center (organization instance，`ap-northeast-1`) だけです．IAM ユーザーと access key は作りません．
 - `tfstate` には root の認証情報がありません (Root access management で一元管理)．
-- 予算は月 1 USD で，超えそうになるとメールと Discord で通知されます (下の「請求の通知」を参照)．
+- 予算は組織全体で月 10 USD (Lightsail の最小プランと，余裕を見た額) で，超えそうになるとメールと Discord で通知されます (下の「請求の通知」を参照)．
 
 ## ファイル
 
