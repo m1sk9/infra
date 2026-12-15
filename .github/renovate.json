@@ -16,6 +16,14 @@
       "automerge": false
     },
     {
+      "description": "Ansible is not applied by CD, so an Uppies bump must be merged and applied by hand",
+      "matchDepNames": ["ghcr.io/schmayterling/uppies"],
+      "automerge": false,
+      "prBodyNotes": [
+        "> [!IMPORTANT]\n> Ansible is not applied by CD. After merging, apply this from a machine on the tailnet:\n>\n> ```sh\n> cd ansible && ansible-playbook playbooks/uppies.yml\n> ```"
+      ]
+    },
+    {
       "description": "Ansible is not applied by CD, so a restic bump must be merged and applied by hand",
       "matchDepNames": ["restic/restic"],
       "automerge": false,
@@ -30,6 +38,16 @@
     ]
   },
   "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^ansible/roles/uppies/defaults/main\\.yml$/"
+      ],
+      "matchStrings": [
+        "uppies_image:\\s*\"(?<depName>[^:\"]+):(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "docker"
+    },
     {
       "customType": "regex",
       "managerFilePatterns": [

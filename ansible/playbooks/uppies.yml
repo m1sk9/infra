@@ -1,0 +1,12 @@
+---
+# Not part of CD, like the rest of Ansible. The first run connects as Lightsail's
+# default user, because the operator user does not exist yet:
+#   ansible-playbook playbooks/uppies.yml -e ansible_user=admin
+- name: Set up the Uppies host
+  hosts: uppies_hosts
+  become: true
+
+  roles:
+    - uppies_host
+    - docker_engine
+    - uppies

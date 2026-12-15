@@ -1,0 +1,17 @@
+---
+# Debian's own docker.io, not Docker's apt repository: one fewer third-party
+# source on a host that is reachable from the public cloud, and the units here
+# only need `docker run`.
+- name: "docker | Install the engine"
+  ansible.builtin.apt:
+    name: docker.io
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: "docker | Enable and start the service"
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started
+  when: not ansible_check_mode

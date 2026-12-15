@@ -64,7 +64,9 @@
             "action": "accept",
             "src":    ["m1sk9@github"],
             "dst":    ["tag:uppies"],
-            "users":  ["m1sk9"],
+            // admin is Lightsail's default user. It is needed only for the first Ansible run, which
+            // creates m1sk9; drop it from this list once that has happened.
+            "users":  ["m1sk9", "admin"],
         },
     ],
 
@@ -111,7 +113,7 @@
         {
             "src":    "m1sk9@github",
             "dst":    ["tag:uppies"],
-            "accept": ["m1sk9"],
+            "accept": ["m1sk9", "admin"],
             "deny":   ["root"],
         },
     ],
