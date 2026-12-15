@@ -4,6 +4,7 @@
         "tag:k3s-server":    ["autogroup:owner"],
         "tag:k3s-agent":     ["autogroup:owner"],
         "tag:observability": ["autogroup:owner"],
+        "tag:uppies":        ["autogroup:owner"],
     },
 
     "grants": [
@@ -11,6 +12,13 @@
             "src": ["m1sk9@github"],
             "dst": ["tag:k3s"],
             "ip":  ["*"],
+        },
+        // Not tag:k3s: the Uppies host runs outside the home network, so it must stay out of the
+        // k3s mesh and reach nothing on the tailnet. 8080 is the Uppies admin UI.
+        {
+            "src": ["m1sk9@github"],
+            "dst": ["tag:uppies"],
+            "ip":  ["tcp:22", "tcp:8080"],
         },
         {
             "src": ["m1sk9@github"],
@@ -52,6 +60,12 @@
             "dst":    ["tag:k3s"],
             "users":  ["m1sk9"],
         },
+        {
+            "action": "accept",
+            "src":    ["m1sk9@github"],
+            "dst":    ["tag:uppies"],
+            "users":  ["m1sk9"],
+        },
     ],
 
     "tests": [
@@ -73,11 +87,30 @@
             "src":    "tag:observability",
             "accept": ["tag:k3s:9100"],
         },
+        {
+            "src":    "m1sk9@github",
+            "accept": ["tag:uppies:22", "tag:uppies:8080"],
+            "deny":   ["tag:uppies:80"],
+        },
+        {
+            "src":    "tag:uppies",
+            "deny":   ["tag:k3s:22", "tag:k3s:6443", "tag:k3s:10250", "tag:k3s:9100"],
+        },
+        {
+            "src":    "tag:k3s",
+            "deny":   ["tag:uppies:22", "tag:uppies:8080"],
+        },
     ],
     "sshTests": [
         {
             "src":    "m1sk9@github",
             "dst":    ["tag:k3s"],
+            "accept": ["m1sk9"],
+            "deny":   ["root"],
+        },
+        {
+            "src":    "m1sk9@github",
+            "dst":    ["tag:uppies"],
             "accept": ["m1sk9"],
             "deny":   ["root"],
         },
