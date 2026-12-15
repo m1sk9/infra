@@ -52,7 +52,6 @@ jobs:
           # A read-only token: PR workflows run for every same-repo branch,
           # including Renovate's, so they must not hold the write credential.
           TF_VAR_cloudflare_api_token: ${{ secrets.TF_PLAN_CLOUDFLARE_API_TOKEN }}
-          TF_VAR_betteruptime_api_token: ${{ secrets.TF_BETTERUPTIME_API_TOKEN }}
           TF_VAR_github_client_id: ${{ secrets.TF_GH_OAUTH_CLIENT_ID }}
           TF_VAR_github_client_secret: ${{ secrets.TF_GH_OAUTH_CLIENT_SECRET }}
           TF_VAR_leak_alert_cloudflare_api_token: ${{ secrets.TF_LEAK_ALERT_CLOUDFLARE_API_TOKEN }}

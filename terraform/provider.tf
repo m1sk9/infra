@@ -16,17 +16,9 @@ terraform {
       source  = "cloudflare/cloudflare"
       version = "5.30.0"
     }
-    betteruptime = {
-      source  = "BetterStackHQ/better-uptime"
-      version = "0.22.5"
-    }
   }
 }
 
 provider "cloudflare" {
   api_token = var.cloudflare_api_token
-}
-
-provider "betteruptime" {
-  api_token = var.betteruptime_api_token
 }
