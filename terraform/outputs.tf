@@ -5,61 +5,6 @@ output "account_id" {
   value       = local.cloudflare_account_id
 }
 
-# Better Stack heartbeat ping URLs
-#
-# These are consumed by the Ansible `heartbeat` role, which cannot read Terraform
-# state. Copy each one into the vault by hand after apply, the same arrangement as
-# the R2 credentials:
-#
-#   tofu output -raw heartbeat_url_s1_host
-#   ansible-vault edit inventory/group_vars/all/vault.yml
-#
-# They are marked sensitive because the URL is the only credential involved —
-# anyone holding it can report the service as healthy. A replaced heartbeat
-# resource issues a new URL, so this is a one-off per heartbeat.
-
-output "heartbeat_url_s1_host" {
-  description = "Better Stack heartbeat URL for the s1 host"
-  value       = betteruptime_heartbeat.s1_host.url
-  sensitive   = true
-}
-
-output "heartbeat_url_s2_host" {
-  description = "Better Stack heartbeat URL for the s2 host"
-  value       = betteruptime_heartbeat.s2_host.url
-  sensitive   = true
-}
-
-output "heartbeat_url_chime" {
-  description = "Better Stack heartbeat URL for chime"
-  value       = betteruptime_heartbeat.chime.url
-  sensitive   = true
-}
-
-output "heartbeat_url_babyrite" {
-  description = "Better Stack heartbeat URL for babyrite"
-  value       = betteruptime_heartbeat.babyrite.url
-  sensitive   = true
-}
-
-output "heartbeat_url_honeypot" {
-  description = "Better Stack heartbeat URL for honeypot"
-  value       = betteruptime_heartbeat.honeypot.url
-  sensitive   = true
-}
-
-output "heartbeat_url_uppies" {
-  description = "Better Stack heartbeat URL that the Uppies host pings"
-  value       = betteruptime_heartbeat.uppies.url
-  sensitive   = true
-}
-
-output "heartbeat_url_pythia" {
-  description = "Better Stack heartbeat URL for pythia"
-  value       = betteruptime_heartbeat.pythia.url
-  sensitive   = true
-}
-
 # k3s cluster access (ArgoCD and Grafana)
 #
 # These feed SealedSecrets and the ArgoCD / Grafana configuration under k8s/, so

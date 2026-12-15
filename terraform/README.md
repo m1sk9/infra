@@ -1,6 +1,6 @@
 # terraform
 
-`m1sk9.dev` の Cloudflare リソースと，Better Stack の死活監視を [OpenTofu](https://opentofu.org/) で管理します．ディレクトリ名や CI の job 名は，Terraform を使っていた頃のまま残しています．
+`m1sk9.dev` の Cloudflare リソースを [OpenTofu](https://opentofu.org/) で管理します．ディレクトリ名や CI の job 名は，Terraform を使っていた頃のまま残しています．
 
 State は AWS の S3 バケット `m1sk9-infra-tfstate-787175` (`ap-northeast-1`，key: `infra/terraform.tfstate`) に置き，`use_lockfile` で lock しています．バケットと CI 用の IAM Role は [`aws/`](../aws/README.md) で管理しています．
 
@@ -18,8 +18,6 @@ State は AWS の S3 バケット `m1sk9-infra-tfstate-787175` (`ap-northeast-1`
 | [`cloudflare_zone_setting.tf`](./cloudflare_zone_setting.tf) | ゾーン設定 (SSL，HSTS，最小 TLS バージョンなど) |
 | [`cloudflare_bot_management.tf`](./cloudflare_bot_management.tf) | Bot Fight Mode |
 | [`cloudflare_web_analytics.tf`](./cloudflare_web_analytics.tf) | Web Analytics |
-| [`betteruptime_heartbeat.tf`](./betteruptime_heartbeat.tf) | Better Stack の heartbeat (Uppies の見張り用を含む) |
-| [`betteruptime_monitor.tf`](./betteruptime_monitor.tf) | Better Stack の HTTP monitor (ArgoCD，Grafana) |
 
 `m1sk9.dev` 本体 (ポートフォリオ) の Worker スクリプトは m1sk9.dev リポジトリから wrangler でデプロイしており，ここではルーティングだけを管理しています．
 
