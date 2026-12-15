@@ -1,10 +1,11 @@
 # ansible
 
-s1 / s2 のホストの設定を Ansible で管理します．ワークロードは k3s ([`k8s/`](../k8s)) で動かしており，ここで扱うのはホストの設定だけです．
+s1 / s2 と，家の外で動かす Uppies のホストの設定を Ansible で管理します．s1 / s2 のワークロードは k3s ([`k8s/`](../k8s)) で動かしており，ここで扱うのはホストの設定だけです．
 
 - restic による Cloudflare R2 へのバックアップ
 - Better Stack への heartbeat 送信
 - k3s のセットアップ (s2: server，s1: agent) と ArgoCD の初期導入
+- Uppies のホスト (AWS Lightsail) の初期設定と，Uppies のコンテナの起動
 
 ホストには Tailnet の MagicDNS 名で接続します．シークレットは `ansible-vault` で暗号化しています．
 
@@ -33,13 +34,17 @@ ansible/
 │   ├── k3s_node_labels/         # s2 のノードラベル
 │   ├── k3s_disable_addons/      # s2 で traefik / servicelb を無効化
 │   ├── k3s_wait_tailscale/      # s2 の k3s を tailscale0 の起動後に開始する
-│   └── argocd_bootstrap/        # ArgoCD の初期導入 (一度だけ)
+│   ├── argocd_bootstrap/        # ArgoCD の初期導入 (一度だけ)
+│   ├── uppies_host/             # Uppies のホストの運用ユーザー，swap，自動更新
+│   ├── docker_engine/           # Docker (Debian の docker.io)
+│   └── uppies/                  # Uppies のコンテナ (systemd unit)
 └── playbooks/
     ├── site.yml                 # 疎通確認
     ├── backup.yml               # s1 / s2 のバックアップ
     ├── monitoring.yml           # s1 / s2 の heartbeat
     ├── k8s.yml                  # s2 の k3s 設定と ArgoCD の初期導入 (手動)
-    └── k8s-agent.yml            # s1 の k3s 参加 (手動)
+    ├── k8s-agent.yml            # s1 の k3s 参加 (手動)
+    └── uppies.yml               # Uppies のホストの設定 (手動)
 ```
 
 ## ホスト
@@ -48,6 +53,7 @@ ansible/
 |---|---|---|
 | s1 | `dev-m1sk9-s1` | k3s agent (`m1sk9.dev/pool=apps`) |
 | s2 | `dev-m1sk9-s2` | k3s server (`m1sk9.dev/pool=observability`) |
+| uppies | `dev-m1sk9-uppies` | Uppies (ステータスページと死活監視)．AWS Lightsail で，家の外にある ([`aws/`](../aws/README.md#uppies-のインスタンス)) |
 
 ## 使い方
 
@@ -240,3 +246,24 @@ CI / CD はホストへの経路を持ちません．以前は runner が Tailne
 | `ANSIBLE_VAULT_PASSWORD` | vault の復号 (`--syntax-check` でも `.vault_pass` が必要なため) |
 
 ホスト側では Tailscale SSH を有効にしておく必要があります (`sudo tailscale up --ssh`)．手元の端末から接続するためです．
+
+## Uppies のホスト
+
+`uppies` ホストは，k3s には参加しません．Docker で Uppies のコンテナを 1 つ動かします．
+
+```fish
+cd ansible
+
+# 初回だけ．運用ユーザー m1sk9 がまだ無いため，Lightsail の既定ユーザーで接続する
+ansible-playbook playbooks/uppies.yml -e ansible_user=admin --check --diff
+ansible-playbook playbooks/uppies.yml -e ansible_user=admin
+
+# 2 回目以降
+ansible-playbook playbooks/uppies.yml
+```
+
+- 初回は Tailscale SSH の ACL が `admin` を許可している間だけ通ります ([`tailscale/policy.hujson`](../tailscale/policy.hujson))．`m1sk9` を作った後は，ACL から `admin` を外します．
+- Uppies は `0.0.0.0:8080` で待ち受けます．Lightsail のファイアウォールが外からの接続をすべて閉じているので，届くのは tailnet からだけです．管理画面は `http://dev-m1sk9-uppies:8080/admin` で開きます．
+- 管理者は，公開する前に自分で作成します．`/admin/setup` は，管理者がいない間は誰でも開けるためです．
+- イメージのタグは [`roles/uppies/defaults/main.yml`](./roles/uppies/defaults/main.yml) で固定しています．Renovate が更新の PR を作りますが，CD は Ansible を適用しないので，merge の後に手で適用します．
+- データは `/var/lib/uppies` (SQLite) にあります．このホストのバックアップは，まだ決めていません．

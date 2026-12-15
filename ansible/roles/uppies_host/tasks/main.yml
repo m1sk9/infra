@@ -1,0 +1,64 @@
+---
+# Lightsail's default user is `admin`. The ACL lets Tailscale SSH in as that user
+# for the first run only; this role creates the day-to-day user and the next run
+# connects as it.
+- name: "uppies host | Create the operator user"
+  ansible.builtin.user:
+    name: "{{ uppies_host_user }}"
+    shell: /bin/bash
+    groups: sudo
+    append: true
+
+# NOPASSWD because nobody can log in as this user except through Tailscale SSH,
+# which already authenticates the owner, and the host has no local password.
+- name: "uppies host | Allow passwordless sudo for the operator user"
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ uppies_host_user }}"
+    content: "{{ uppies_host_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    mode: "0440"
+    owner: root
+    group: root
+    validate: /usr/sbin/visudo -cf %s
+
+- name: "uppies host | Install unattended-upgrades"
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: "uppies host | Create the swap file"
+  ansible.builtin.command:
+    cmd: "fallocate -l {{ uppies_host_swap_size_mb }}M {{ uppies_host_swap_file }}"
+    creates: "{{ uppies_host_swap_file }}"
+  register: uppies_host_swap_created
+
+- name: "uppies host | Restrict the swap file"
+  ansible.builtin.file:
+    path: "{{ uppies_host_swap_file }}"
+    mode: "0600"
+    owner: root
+    group: root
+
+- name: "uppies host | Format the swap file"
+  ansible.builtin.command:
+    cmd: "mkswap {{ uppies_host_swap_file }}"
+  when: uppies_host_swap_created is changed
+
+- name: "uppies host | Check active swap"
+  ansible.builtin.command:
+    cmd: swapon --show=NAME --noheadings
+  register: uppies_host_swap_active
+  changed_when: false
+  check_mode: false
+
+- name: "uppies host | Enable the swap file"
+  ansible.builtin.command:
+    cmd: "swapon {{ uppies_host_swap_file }}"
+  when: uppies_host_swap_file not in uppies_host_swap_active.stdout
+
+- name: "uppies host | Keep the swap file across reboots"
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: "{{ uppies_host_swap_file }} none swap sw 0 0"
+    regexp: '^{{ uppies_host_swap_file | regex_escape }}\s'

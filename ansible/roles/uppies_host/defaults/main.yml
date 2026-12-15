@@ -1,0 +1,6 @@
+---
+uppies_host_user: m1sk9
+uppies_host_swap_file: /swapfile
+# 0.5 GB of RAM leaves little room for Docker next to the app, so a swap file
+# absorbs spikes instead of letting the kernel kill the container.
+uppies_host_swap_size_mb: 1024

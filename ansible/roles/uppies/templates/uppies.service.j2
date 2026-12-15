@@ -1,0 +1,26 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Uppies status page and uptime monitor
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+EnvironmentFile={{ uppies_env_dir }}/uppies.env
+ExecStartPre=-/usr/bin/docker rm -f uppies
+# Published on every interface on purpose: the Lightsail firewall blocks the
+# internet side, so only the tailnet reaches the admin UI directly. The public
+# page goes through the Cloudflare Tunnel, which leaves /admin and /api out.
+# The heartbeat flag is added only when a URL is set; it needs a shell for that,
+# and `$$` is how systemd passes a literal `$` through to it.
+ExecStart=/bin/sh -c 'exec /usr/bin/docker run --rm --name uppies \
+  --memory {{ uppies_memory_limit }} --cap-drop ALL --security-opt no-new-privileges \
+  -p {{ uppies_port }}:8080 -v {{ uppies_data_dir }}:/data \
+  {{ uppies_image }} -addr :8080 -db /data/uppies.db \
+  $${UPPIES_HEARTBEAT_URL:+-heartbeat-url "$$UPPIES_HEARTBEAT_URL"}'
+ExecStop=/usr/bin/docker stop uppies
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
