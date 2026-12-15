@@ -6,10 +6,11 @@ k3s クラスタで動かしている管理用ツールの簡単な使い方で�
 |---|---|---|
 | ArgoCD | [argocd.m1sk9.dev](https://argocd.m1sk9.dev) | k8s へのデプロイ状況の確認 |
 | Grafana | [grafana.m1sk9.dev](https://grafana.m1sk9.dev) | メトリクスとログの確認 |
+| Otterwiki | [wiki.m1sk9.dev](https://wiki.m1sk9.dev) | Wiki (閲覧は公開) |
 
 ## ログイン
 
-どちらも Cloudflare Access で保護しており，ログインは 2 段階です．
+ArgoCD と Grafana は Cloudflare Access で保護しており，ログインは 2 段階です．Otterwiki のログインは [Otterwiki](#otterwiki) を参照してください．
 
 1. URL を開くと Cloudflare Access のログイン画面が表示されるので，Passkey でログインします．初めての Passkey は，ログイン画面の「Sign in with a passkey」から「Don't have a passkey? Set one up.」を選んで登録します．
 2. ツールのログイン画面で **Cloudflare Access** を選びます．Cloudflare Access がそのまま OIDC プロバイダーになっているため，追加の入力なしでログインできます．
@@ -130,3 +131,22 @@ MCP サーバーは GitHub ログインを通れません．そのため，次�
 - [Explore](https://grafana.com/docs/grafana/latest/explore/)
 - [LogQL: Log query language](https://grafana.com/docs/loki/latest/query/)
 - [Querying Prometheus (PromQL)](https://prometheus.io/docs/prometheus/latest/querying/basics/)
+
+## Otterwiki
+
+[Otterwiki](https://github.com/redimp/otterwiki) は，Markdown で書く Wiki です．ページは Git リポジトリ，ユーザー情報は SQLite で，s1 の PVC に保存しています．
+
+- [wiki.m1sk9.dev](https://wiki.m1sk9.dev) は誰でも閲覧できます．編集するには，管理者が承認したアカウントでログインします．
+- 管理者は `me@m1sk9.dev` だけです (`ADMIN_USER_EMAIL`)．
+- 新規登録は閉じています．ユーザーを増やす必要が出たら，そのときに方法を決めます (管理画面からの追加は未確認です)．
+- 設定は環境変数で [`k8s/apps/otterwiki/templates/deployment.yaml`](../k8s/apps/otterwiki/templates/deployment.yaml) に書いています．環境変数で指定した項目は管理画面から変更できないため，変更は PR で行います．
+
+### バックアップから戻す
+
+週 1 回，`db.sqlite` と `repository/` を restic が R2 に保存します (詳細は [`ansible/README.md`](../ansible/README.md#otterwiki))．PVC を失ったときは，ArgoCD が空の PVC で Otterwiki を起動し直すので，restic で取り出した 2 つを PVC の `/app-data` に戻します．
+
+この手順はまだ実機で試していません．初回のリストア演習で確認し，結果に合わせてこの節を直してください．
+
+### 公式ドキュメント
+
+- [Otterwiki (GitHub)](https://github.com/redimp/otterwiki)
