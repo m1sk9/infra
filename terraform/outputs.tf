@@ -60,11 +60,6 @@ output "heartbeat_url_pythia" {
   sensitive   = true
 }
 
-output "status_page_url" {
-  description = "Public status page URL"
-  value       = "https://${betteruptime_status_page.m1sk9.custom_domain}"
-}
-
 # k3s cluster access (ArgoCD and Grafana)
 #
 # These feed SealedSecrets and the ArgoCD / Grafana configuration under k8s/, so

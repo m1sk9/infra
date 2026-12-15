@@ -10,7 +10,7 @@ State は AWS の S3 バケット `m1sk9-infra-tfstate-787175` (`ap-northeast-1`
 |---|---|
 | [`cloudflare_dns_record.tf`](./cloudflare_dns_record.tf) | DNS レコード (Proton Mail，GitHub Pages，Bluesky / Discord の検証など) |
 | [`cloudflare_tunnel.tf`](./cloudflare_tunnel.tf) | k3s クラスタ向けの Cloudflare Tunnel (`argocd.m1sk9.dev`，`grafana.m1sk9.dev`，`wiki.m1sk9.dev`) |
-| [`cloudflare_tunnel_uppies.tf`](./cloudflare_tunnel_uppies.tf) | Uppies のホスト (AWS Lightsail) 向けの Cloudflare Tunnel (`status-next.m1sk9.dev`)．`/admin` と `/api` は 404 を返し，tailnet からだけ開く |
+| [`cloudflare_tunnel_uppies.tf`](./cloudflare_tunnel_uppies.tf) | Uppies のホスト (AWS Lightsail) 向けの Cloudflare Tunnel．ステータスページ ([status.m1sk9.dev](https://status.m1sk9.dev)) と，push の送信先 (`status-next.m1sk9.dev`)．`/admin` と `/api` は 404 を返し，tailnet からだけ開く |
 | [`cloudflare_access.tf`](./cloudflare_access.tf) | Zero Trust Access (GitHub / Passkeys IdP，ArgoCD / Grafana の Access と OIDC，monitor 用と Grafana MCP 用の service token) |
 | [`cloudflare_worker.tf`](./cloudflare_worker.tf) | Workers とそのカスタムドメイン・ルート．スクリプト本体は [`workers/`](./workers) にあります |
 | [`cloudflare_r2_bucket.tf`](./cloudflare_r2_bucket.tf) | R2 バケット (restic バックアップ用) |
@@ -20,7 +20,6 @@ State は AWS の S3 バケット `m1sk9-infra-tfstate-787175` (`ap-northeast-1`
 | [`cloudflare_web_analytics.tf`](./cloudflare_web_analytics.tf) | Web Analytics |
 | [`betteruptime_heartbeat.tf`](./betteruptime_heartbeat.tf) | Better Stack の heartbeat (Uppies の見張り用を含む) |
 | [`betteruptime_monitor.tf`](./betteruptime_monitor.tf) | Better Stack の HTTP monitor (ArgoCD，Grafana) |
-| [`betteruptime_status_page.tf`](./betteruptime_status_page.tf) | ステータスページ ([status.m1sk9.dev](https://status.m1sk9.dev)) |
 
 `m1sk9.dev` 本体 (ポートフォリオ) の Worker スクリプトは m1sk9.dev リポジトリから wrangler でデプロイしており，ここではルーティングだけを管理しています．
 

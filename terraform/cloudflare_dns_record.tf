@@ -58,21 +58,18 @@ resource "cloudflare_dns_record" "lc_api_docs" {
   comment = "LunaticChat API Docs"
 }
 
-# Better Stack status page (status.m1sk9.dev)
+# Uppies status page (status.m1sk9.dev), through the Uppies tunnel
 #
-# Why proxied = false: Better Stack terminates TLS on statuspage.betteruptime.com
-# and issues its own certificate for this hostname, so the record has to stay
-# DNS-only — proxying it would break HTTPS. This is a 1-level subdomain, so the
-# 2-level Universal SSL limitation that rules out proxying lc.api / babyrite.api
-# is not what is at play here.
+# Kept as the same resource that used to point at Better Stack, so the switch is
+# an in-place update. This is a 1-level subdomain, so Universal SSL covers it.
 resource "cloudflare_dns_record" "status_page" {
   zone_id = local.cloudflare_zone_id
   name    = "status"
-  content = "statuspage.betteruptime.com"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.uppies.id}.cfargotunnel.com"
   type    = "CNAME"
   ttl     = 1
-  proxied = false
-  comment = "Better Stack status page"
+  proxied = true
+  comment = "Cloudflare Tunnel - Uppies (status page)"
 }
 
 # Proton Mail DKIM
