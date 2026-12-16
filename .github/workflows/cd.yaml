@@ -74,11 +74,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Render policy file
-        run: envsubst '${NEXTDNS_PROFILE_ID}' < tailscale/policy.hujson > tailscale/policy.rendered.hujson
-        env:
-          NEXTDNS_PROFILE_ID: ${{ secrets.NEXTDNS_PROFILE_ID }}
-
       - name: Apply ACL
         uses: tailscale/gitops-acl-action@5a4a17f5708e9bf96f4ee915a95e9f83c2eebe1a # v1.5.2
         with:
@@ -86,4 +81,4 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET_ACL }}
           tailnet: ${{ secrets.TS_TAILNET }}
           action: apply
-          policy-file: ./tailscale/policy.rendered.hujson
+          policy-file: ./tailscale/policy.hujson

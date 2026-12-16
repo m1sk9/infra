@@ -115,15 +115,4 @@
             "deny":   ["root", "admin"],
         },
     ],
-
-    "nodeAttrs": [
-        {
-            "target": ["m1sk9@github"],
-            "attr":   ["nextdns:${NEXTDNS_PROFILE_ID}"],
-        },
-        {
-            "target": ["*"],
-            "attr":   ["nextdns:no-device-info"],
-        },
-    ],
 }
