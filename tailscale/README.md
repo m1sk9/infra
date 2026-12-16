@@ -16,9 +16,9 @@ Exit Node の自動承認 (`autoApprovers`) は使っていません．Exit Node
 
 ### DNS
 
-NextDNS は管理画面の DNS ページで Global nameserver として設定しており，Tailscale の DNS を受け入れる端末すべてに効きます．ポリシーの `nodeAttrs` で端末ごとにプロファイルを変えることはできますが，端末を NextDNS から外すことはできません．
+Tailscale では NextDNS を配っていません．管理画面の DNS ページで NextDNS を Global nameserver にすると，Tailscale の DNS を受け入れる端末すべてに効き，タグなどで対象を絞れないためです．ポリシーの `nodeAttrs` (`nextdns:<profile>`) は Global nameserver を前提にプロファイルを切り替えるだけで，NextDNS を使う端末を限定することはできません．NextDNS を使いたい端末では，端末側で直接設定します．
 
-そのためサーバー (s1 / s2) は `--accept-dns=false` で登録し，Tailscale の DNS を使いません．k3s の CoreDNS が参照するホストの DNS に，NextDNS が入り込まないようにするためです．代わりに MagicDNS 名も引けなくなるので，s1 が join に使う `dev-m1sk9-s2` は，`k3s_agent` role が `/etc/hosts` に書き込みます．
+サーバー (s1 / s2) は `--accept-dns=false` で登録し，Tailscale の DNS を使いません．そのため MagicDNS 名を引けないので，s1 が join に使う `dev-m1sk9-s2` は，`k3s_agent` role が `/etc/hosts` に書き込みます．
 
 ### ポリシーで制御できないもの
 
@@ -54,8 +54,6 @@ sudo tailscale up --ssh --accept-dns=false --advertise-exit-node --advertise-tag
 
 ポリシーの `tests` / `sshTests` には，崩してはいけないアクセスの条件 (apiserver は server 宛てだけ，ノード同士は SSH できない，など) を書いています．どちらの段階でも Tailscale が評価し，1 つでも外れると反映されません．**grants や ssh を変えるときは，対応するテストも更新します．**
 
-NextDNS のプロファイル ID は平文でコミットしていません．`${NEXTDNS_PROFILE_ID}` をプレースホルダとして書いておき，Action に渡す前に `envsubst` でシークレットの値に置き換えます．置き換え後のファイル (`policy.rendered.hujson`) は git-ignore しています．
-
 ## GitHub Secrets
 
 | Secret | 置き場所 | 用途 |
@@ -65,7 +63,6 @@ NextDNS のプロファイル ID は平文でコミットしていません．`$
 | `TS_OAUTH_CLIENT_ID_ACL` | Environment `tailscale-acl` | CD 用の OAuth クライアント ID (スコープ: `policy_file`) |
 | `TS_OAUTH_SECRET_ACL` | Environment `tailscale-acl` | 上記クライアントのシークレット |
 | `TS_TAILNET` | Repository | Tailnet 名 (`tailscale status --json` の `CurrentTailnet.Name`) |
-| `NEXTDNS_PROFILE_ID` | Repository | ポリシーの `nodeAttrs` で使う NextDNS プロファイル ID |
 
 Pull request の workflow は，同じリポジトリのブランチ (Renovate を含む) から実行されると Repository の Secret を読めます．そのため書き込み権限のクライアントは Repository には置きません．
 
@@ -85,7 +82,6 @@ GitHub Actions の runner は Tailnet に参加しません．使う OAuth ク�
    gh secret set TS_OAUTH_CLIENT_ID_ACL --repo m1sk9/infra --env tailscale-acl
    gh secret set TS_OAUTH_SECRET_ACL --repo m1sk9/infra --env tailscale-acl
    gh secret set TS_TAILNET --repo m1sk9/infra
-   gh secret set NEXTDNS_PROFILE_ID --repo m1sk9/infra
    ```
 
 4. `policy.hujson` を変更する PR を作成し，`tailscale-acl-test` ジョブが通ることを確認してから merge します．
