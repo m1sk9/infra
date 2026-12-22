@@ -32,6 +32,11 @@ const SENSITIVE_PATH_PATTERNS = [
 // because the Host header sometimes carries a port (blog.m1sk9.dev:8443).
 const CATCH_ALL_HOSTS = ["blog.m1sk9.dev", "ua.m1sk9.dev", "working.m1sk9.dev"];
 
+// Why a path exclusion rather than adding the Access hosts above: Access answers
+// anything under this prefix at the edge with its own OAuth metadata, echoing the
+// suffix, while the rest of those hosts must stay watched.
+const ACCESS_METADATA_PATH = "/.well-known/cloudflare-access-protected-resource";
+
 const QUERY = `query Leaks($zoneTag: string, $filter: ZoneHttpRequestsAdaptiveGroupsFilter_InputObject!) {
   viewer {
     zones(filter: { zoneTag: $zoneTag }) {
@@ -65,6 +70,7 @@ function filterFor({ start, end }) {
     edgeResponseStatus_lt: 300,
     AND: [
       { OR: SENSITIVE_PATH_PATTERNS.map((p) => ({ clientRequestPath_like: p })) },
+      { clientRequestPath_notlike: `${ACCESS_METADATA_PATH}%` },
       ...CATCH_ALL_HOSTS.map((h) => ({ clientRequestHTTPHost_notlike: `${h}%` })),
     ],
   };
