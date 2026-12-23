@@ -89,7 +89,7 @@ kubectl create secret generic <secret 名> --namespace <name> \
 | cluster | Scrape target down | 主要な Prometheus target が 5m down | warning |
 | capacity | Node disk space low | `/` の空きが 15% 未満で 10m 続く | warning |
 | capacity | PVC space low | PVC の空きが 15% 未満で 10m 続く | warning |
-| logs | Bot logged an error | babyrite・chime・honeypot・pythia の ERROR ログ (HTTP 402 を除く) | warning |
+| logs | Bot logged an error | babyrite・chime・honeypot・pythia の ERROR ログが 1h に 1 行以上 (HTTP 402 と babyrite の `ContentInvalid` を除く) | warning |
 | argocd | ArgoCD application out of sync | `sync_status` が Synced でない状態が 15m 続く | warning |
 | argocd | ArgoCD application unhealthy | `health_status` が Degraded または Missing の状態が 10m 続く | warning |
 | pythia | Pythia credits exhausted (HTTP 402) | OpenRouter のクレジット切れ | critical |

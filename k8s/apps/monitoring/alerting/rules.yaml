@@ -623,11 +623,12 @@ groups:
         data:
           - refId: A
             queryType: instant
-            relativeTimeRange: {from: 600, to: 0}
+            relativeTimeRange: {from: 3600, to: 0}
             datasourceUid: P8E80F9AEF21F6940
             model:
-              # Loki has no ERROR lines from the bots over the last 7 days, so any hit is new.
-              expr: sum by (namespace) (count_over_time({namespace=~"babyrite|chime|honeypot|pythia"} | detected_level="error" !~ `"status":\s*"?402"?` [5m]))
+              # Not a higher count or a `for`: almost every past failure was a single line, and
+              # chime never re-sends a failed post. The 1h window only merges repeats.
+              expr: sum by (namespace) (count_over_time({namespace=~"babyrite|chime|honeypot|pythia"} | detected_level="error" !~ `"status":\s*"?402"?` !~ `kind:\s*ContentInvalid` [1h]))
               instant: true
               queryType: instant
               refId: A
@@ -654,10 +655,11 @@ groups:
         execErrState: Error
         for: 0s
         annotations:
-          summary: "{{ $labels.namespace }} logged ERROR lines in the last 5m"
+          summary: "{{ $labels.namespace }} logged ERROR lines in the last 1h"
           description: >-
             Check the logs of the namespace in the summary. HTTP 402 is excluded because the
-            Pythia credits rule already covers it.
+            Pythia credits rule already covers it, and ContentInvalid because it is a known babyrite
+            error limited to a single message preview.
         labels:
           notify: discord
           severity: warning
