@@ -2,7 +2,7 @@
 lefthook = "2.3.3"
 opentofu = "1.13.11"
 tflint = "0.66.0"
-uv = "0.13.16"
+uv = "0.13.17"
 "pipx:ansible-core" = "2.22.1"
 helm = "4.3.3"
 kubeseal = "0.41.2"
