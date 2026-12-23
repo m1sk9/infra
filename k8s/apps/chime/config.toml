@@ -89,7 +89,9 @@ timezone = "Asia/Tokyo"
   url = "https://discordstatus.com"
   webhook = "me-status"
   thread_id = "1561080613589483520"
-  display_name = "Discord Status"
+  # Discord rejects webhook usernames containing "discord" (HTTP 400), and the default
+  # falls back to `name`, which contains it too.
+  display_name = "Blurple Status"
   avatar_url = "https://github.com/discord.png"
 
 ## Browser releases ----
@@ -156,5 +158,6 @@ timezone = "Asia/Tokyo"
   url = "https://discord.com/blog/rss.xml"
   webhook = "me-dev"
   thread_id = "1562919948639141958"
-  display_name = "Discord Blog"
+  # Not "Discord Blog": see the discord status page above.
+  display_name = "Blurple Blog"
   avatar_url = "https://github.com/discord.png"
