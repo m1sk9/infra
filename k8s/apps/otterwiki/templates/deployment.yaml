@@ -21,7 +21,7 @@ spec:
         m1sk9.dev/pool: apps
       containers:
         - name: app
-          image: redimp/otterwiki:2.28.0
+          image: redimp/otterwiki:2.28.1
           envFrom:
             - secretRef:
                 name: otterwiki-env
