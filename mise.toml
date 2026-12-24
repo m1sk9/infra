@@ -6,7 +6,7 @@ uv = "0.13.17"
 "pipx:ansible-core" = "2.22.1"
 helm = "4.3.3"
 kubeseal = "0.41.2"
-aws-cli = "2.44.2"
+aws-cli = "2.44.3"
 
 [settings]
 pipx.uvx = true
