@@ -1,7 +1,7 @@
 ---
 # Renovate bumps this tag (see .github/renovate.json). Ansible is not applied by
 # CD, so a bump has to be applied by hand after merge.
-cloudflared_image: "cloudflare/cloudflared:2026.12.0"
+cloudflared_image: "cloudflare/cloudflared:2026.12.2"
 cloudflared_env_dir: /etc/cloudflared
 cloudflared_memory_limit: 128m
 # Connector token of the tunnel; the tofu output of the same name, kept in the
