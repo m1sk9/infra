@@ -1,6 +1,6 @@
 [tools]
 lefthook = "2.3.3"
-opentofu = "1.13.11"
+opentofu = "1.13.12"
 tflint = "0.66.0"
 uv = "0.14.0"
 "pipx:ansible-core" = "2.22.1"
