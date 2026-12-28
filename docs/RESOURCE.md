@@ -7,10 +7,11 @@ k3s クラスタで動かしている管理用ツールの簡単な使い方で�
 | ArgoCD | [argocd.m1sk9.dev](https://argocd.m1sk9.dev) | k8s へのデプロイ状況の確認 |
 | Grafana | [grafana.m1sk9.dev](https://grafana.m1sk9.dev) | メトリクスとログの確認 |
 | Otterwiki | [wiki.m1sk9.dev](https://wiki.m1sk9.dev) | Wiki (閲覧は公開) |
+| Volans | [volans.m1sk9.dev](https://volans.m1sk9.dev) | 個人用のビューア |
 
 ## ログイン
 
-ArgoCD と Grafana は Cloudflare Access で保護しており，ログインは 2 段階です．Otterwiki のログインは [Otterwiki](#otterwiki) を参照してください．
+ArgoCD と Grafana は Cloudflare Access で保護しており，ログインは 2 段階です．Otterwiki のログインは [Otterwiki](#otterwiki)，Volans のログインは [Volans](#volans) を参照してください．
 
 1. URL を開くと Cloudflare Access のログイン画面が表示されるので，Passkey でログインします．初めての Passkey は，ログイン画面の「Sign in with a passkey」から「Don't have a passkey? Set one up.」を選んで登録します．
 2. ツールのログイン画面で **Cloudflare Access** を選びます．Cloudflare Access がそのまま OIDC プロバイダーになっているため，追加の入力なしでログインできます．
@@ -150,3 +151,27 @@ MCP サーバーは GitHub ログインを通れません．そのため，次�
 ### 公式ドキュメント
 
 - [Otterwiki (GitHub)](https://github.com/redimp/otterwiki)
+
+## Volans
+
+[Volans](https://github.com/m1sk9/Volans) は，画像と PDF を表示する個人用のビューアです．s2 の `/srv/volans/library` を読み取り専用で参照します．
+
+### ログイン
+
+[volans.m1sk9.dev](https://volans.m1sk9.dev) を開き，`me@m1sk9.dev` の Passkey でログインします．アプリ側のログインはありません．
+
+Access のアプリケーションのセッションは 3 時間です．ただし，アカウント全体のグローバルセッションが有効な間は，期限が切れても Access が自動で更新するので，再ログインを求められるのはグローバルセッションが切れた後です．表示中に切れるとページを読み込めなくなるので，ブラウザで再読み込みしてログインし直します．
+
+### ファイルを追加する
+
+画面からのアップロードはできません．手元の Mac から，Tailscale 経由の rsync でコピーします．
+
+```fish
+rsync -rtp --chmod=Dgo+rx,Fgo+r --exclude=.DS_Store --progress "<追加するフォルダか PDF>" m1sk9@dev-m1sk9-s2:/srv/volans/library/
+```
+
+- 画像を直接含むフォルダが 1 冊，PDF は 1 ファイルが 1 冊になります．フォルダを指定するときは，末尾に `/` を付けません．付けると，フォルダの中身が `library/` の直下に散らばります．
+- `--chmod` は，コンテナのユーザーが読めるように権限を足す指定です．
+- `--delete` は付けません．手元にないファイルが s2 から消えるためです．削除は s2 に SSH で入って行います．
+- コピーの 60 秒後から読み込みの対象になり，10 分ごとの自動スキャンか，画面の再スキャンボタンで一覧に出ます．
+- バックアップはしていません．原本は手元に残してください．
