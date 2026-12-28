@@ -187,6 +187,19 @@ import {
 resource "cloudflare_zero_trust_organization" "this" {
   account_id       = local.cloudflare_account_id
   session_duration = "3h"
+
+  # Without this, every setting left out here would be cleared, the team domain
+  # included. They stay as they are in the dashboard.
+  lifecycle {
+    ignore_changes = [
+      auth_domain,
+      deny_unmatched_requests,
+      deny_unmatched_requests_exempted_zone_names,
+      mfa_configuration_allowed,
+      name,
+      service_token_inactivity,
+    ]
+  }
 }
 
 # Uptime probe access for ArgoCD and Grafana health endpoints (probed by Uppies)
