@@ -125,6 +125,53 @@ resource "cloudflare_zero_trust_access_application" "grafana_sso" {
   }]
 }
 
+# Volans, a personal viewer (volans.m1sk9.dev)
+#
+# Why not reuse k8s_admins: that policy grows whenever ArgoCD or Grafana gets
+# another administrator, and none of them should be able to open the viewer.
+#
+# The Passkeys IdP is required by the policy as well as by allowed_idps, so adding
+# a login method to the application alone does not let anybody in through it.
+resource "cloudflare_zero_trust_access_policy" "volans_owner" {
+  account_id = local.cloudflare_account_id
+  name       = "Allow Volans owner"
+  decision   = "allow"
+
+  include = [{
+    email = {
+      email = "me@m1sk9.dev"
+    }
+  }]
+
+  require = [{
+    login_method = {
+      id = cloudflare_zero_trust_access_identity_provider.passkeys.id
+    }
+  }]
+}
+
+# session_duration bounds the application token only. Access reissues it without a
+# prompt while the account-wide global session is valid, so this is not a hard
+# three-hour sign-out.
+resource "cloudflare_zero_trust_access_application" "volans" {
+  account_id       = local.cloudflare_account_id
+  name             = "Volans"
+  domain           = "volans.m1sk9.dev"
+  type             = "self_hosted"
+  session_duration = "3h"
+
+  allowed_idps = [cloudflare_zero_trust_access_identity_provider.passkeys.id]
+
+  # Overrides the organization setting, which could otherwise admit a WARP
+  # session in place of a passkey.
+  allow_authenticate_via_warp = false
+
+  policies = [{
+    id         = cloudflare_zero_trust_access_policy.volans_owner.id
+    precedence = 1
+  }]
+}
+
 # The team domain (<team>.cloudflareaccess.com) is part of every OIDC endpoint.
 data "cloudflare_zero_trust_organization" "this" {
   account_id = local.cloudflare_account_id
