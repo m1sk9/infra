@@ -6,6 +6,7 @@ s1 / s2 と，家の外で動かす Uppies のホストの設定を Ansible で�
 - Uppies への heartbeat 送信
 - k3s のセットアップ (s2: server，s1: agent) と ArgoCD の初期導入
 - Uppies のホスト (AWS Lightsail) の初期設定と，Uppies のコンテナの起動
+- Volans (個人用のビューア) が読むディレクトリの作成 (s2)
 
 ホストには Tailnet の MagicDNS 名で接続します．シークレットは `ansible-vault` で暗号化しています．
 
@@ -38,14 +39,16 @@ ansible/
 │   ├── uppies_host/             # Uppies のホストの運用ユーザー，swap，自動更新
 │   ├── docker_engine/           # Docker (Debian の docker.io)
 │   ├── uppies/                  # Uppies のコンテナ (systemd unit)
-│   └── cloudflared_connector/   # Uppies のホストの Cloudflare Tunnel (systemd unit)
+│   ├── cloudflared_connector/   # Uppies のホストの Cloudflare Tunnel (systemd unit)
+│   └── volans_library/          # Volans が読むディレクトリと rsync
 └── playbooks/
     ├── site.yml                 # 疎通確認
     ├── backup.yml               # s1 / s2 のバックアップ
     ├── monitoring.yml           # s1 / s2 の heartbeat
     ├── k8s.yml                  # s2 の k3s 設定と ArgoCD の初期導入 (手動)
     ├── k8s-agent.yml            # s1 の k3s 参加 (手動)
-    └── uppies.yml               # Uppies のホストの設定 (手動)
+    ├── uppies.yml               # Uppies のホストの設定 (手動)
+    └── volans.yml               # s2 の Volans 用ディレクトリ (手動)
 ```
 
 ## ホスト
@@ -207,6 +210,21 @@ Uppies 自身の停止は，外から検知する仕組みがありません (Be
 
 - **k3s**: agent (`k3s_agent` の `k3s_version`) を server より新しくしてはいけません．server を先に上げます．
 - **Helm**: `argocd_bootstrap` の `helm_version` は [`mise.toml`](../mise.toml) の `helm` と揃えます．
+
+### Volans のディレクトリ
+
+`volans.yml` は，s2 に `/srv/volans/library` を作り，rsync を入れます．k3s の設定には触りません．
+
+```fish
+cd ansible
+
+ansible-playbook playbooks/volans.yml --check --diff
+ansible-playbook playbooks/volans.yml
+```
+
+- Volans はこのディレクトリを `hostPath` で読み取り専用にマウントします．`k8s/apps/volans` を同期する前に適用してください．ディレクトリがないと Pod が起動しません．
+- 親の `/srv/volans` は `0700` で，ホストの他のユーザーからは見えません．`library` の中は，Pod (UID 65532) が読めるよう，ディレクトリを `0755`，ファイルを `0644` にします．
+- 中身は Ansible でもバックアップでも扱いません．原本は手元の端末に残してください．
 
 ## CI / CD
 
