@@ -150,9 +150,8 @@ resource "cloudflare_zero_trust_access_policy" "volans_owner" {
   }]
 }
 
-# session_duration bounds the application token only. Access reissues it without a
-# prompt while the account-wide global session is valid, so this is not a hard
-# three-hour sign-out.
+# session_duration bounds the application token only; the global session set on
+# cloudflare_zero_trust_organization decides when a new sign-in is needed.
 resource "cloudflare_zero_trust_access_application" "volans" {
   account_id       = local.cloudflare_account_id
   name             = "Volans"
@@ -175,6 +174,19 @@ resource "cloudflare_zero_trust_access_application" "volans" {
 # The team domain (<team>.cloudflareaccess.com) is part of every OIDC endpoint.
 data "cloudflare_zero_trust_organization" "this" {
   account_id = local.cloudflare_account_id
+}
+
+# Only the global session is managed here. Access reissues an expired application
+# token without a prompt while this session is valid, so it is what actually forces
+# a new passkey sign-in. It is account-wide: ArgoCD and Grafana follow it too.
+import {
+  to = cloudflare_zero_trust_organization.this
+  id = local.cloudflare_account_id
+}
+
+resource "cloudflare_zero_trust_organization" "this" {
+  account_id       = local.cloudflare_account_id
+  session_duration = "3h"
 }
 
 # Uptime probe access for ArgoCD and Grafana health endpoints (probed by Uppies)
