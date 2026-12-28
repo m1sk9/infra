@@ -94,7 +94,7 @@ CI の結果も確認する (`gh pr checks <N>`)．Required check は job 名に
 values や設定の追従が必要な場合は，Renovate ブランチ上で修正する．
 
 - Conventional Commits `<type>(<scope>): <subject>` (英語・命令形・末尾ピリオドなし)．1 コミット 1 変更．本文に Why を書く．
-- 該当ディレクトリの `README.md` (日本語，`，` `．` 使用，半角括弧) と，影響があれば `docs/DEPLOYMENT.md` / `docs/RESOURCE.md` を同じ PR で更新する．
+- `CLAUDE.md` の記述に影響があれば，同じ PR で更新する．
 - **`git push` の前に必ずユーザーへ確認する**．Renovate は自分のブランチへの他者のコミットを検知すると rebase を止める点も伝える．
 - 修正が大きい場合は，Renovate ブランチではなく別 PR に分けることを提案する．
 
