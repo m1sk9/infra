@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-The documentation for this repository is generally written in Japanese. Comments and CLAUDE.md are written in English.
+Comments and CLAUDE.md are written in English.
 
 ## Overview
 
@@ -22,11 +22,9 @@ Hosts are reachable only inside the tailnet (MagicDNS `dev-m1sk9-s1`, `dev-m1sk9
 
 ## Documentation
 
-Each top-level directory (`ansible/`, `k8s/`, `tailscale/`, `terraform/`) has its own `README.md`, and the root `README.md` carries a short description of each. **Keep them in sync with every change**: when a change adds, removes, or alters what a directory manages, how it is applied, its required secrets, or its operational procedures, update that directory's `README.md` (and the root summary if the directory's role changes) in the same PR. These READMEs are written in Japanese.
+This repository holds no README files and no `docs/`: the owner keeps the documentation outside it. This file is the only overview here, so update it when a change alters what a directory manages, how it is applied, its required secrets, or its operational procedures.
 
-`docs/DEPLOYMENT.md` is the deployment guide (how to deploy applications to k8s) and `docs/RESOURCE.md` covers how to use each infrastructure resource; update them too when a change affects those procedures.
-
-Japanese documents follow these notation rules:
+Japanese text (such as PR bodies) follows these notation rules:
 
 - Use `，` and `．` for punctuation.
 - Use half-width parentheses, never full-width `（）`. Put a space before `(` when it follows text, and after `)` when text follows it, but not before punctuation such as `．`, `，` or `:` — e.g. `OpenTofu (state: ...) で管理します．`
