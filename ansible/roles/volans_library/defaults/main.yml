@@ -1,0 +1,4 @@
+---
+# The library itself is `library/` below this; k8s/apps/volans mounts that path.
+volans_dir: /srv/volans
+volans_library_owner: m1sk9
