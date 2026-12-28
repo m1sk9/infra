@@ -41,7 +41,7 @@ spec:
             # `tofu output -raw volans_access_aud`. It changes when the Access
             # application is recreated, and Volans then answers 403 to everybody.
             - name: VOLANS_ACCESS_AUD
-              value: "0000000000000000000000000000000000000000000000000000000000000000"
+              value: "39a83988b14dda2ef8a20c16e26cef90e81f5f308d2664e28886deeeca071975"
           ports:
             - name: http
               containerPort: 4870
