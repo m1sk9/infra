@@ -1,0 +1,28 @@
+---
+# Files arrive over Tailscale SSH, and rsync has to exist on both ends.
+- name: "volans | Install rsync"
+  ansible.builtin.apt:
+    name: rsync
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# The parent keeps other users of the host out. The kubelet mounts library/
+# directly, so the Pod never walks through here.
+- name: "volans | Create the parent directory"
+  ansible.builtin.file:
+    path: "{{ volans_dir }}"
+    state: directory
+    owner: "{{ volans_library_owner }}"
+    group: "{{ volans_library_owner }}"
+    mode: "0700"
+
+# World-readable instead of a group shared with the Pod (UID 65532): every copied
+# file would need that group, and a file that missed it would silently not show up.
+- name: "volans | Create the library directory"
+  ansible.builtin.file:
+    path: "{{ volans_dir }}/library"
+    state: directory
+    owner: "{{ volans_library_owner }}"
+    group: "{{ volans_library_owner }}"
+    mode: "0755"

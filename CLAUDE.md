@@ -12,7 +12,7 @@ IaC for m1sk9's self-hosted infrastructure. Five independent layers live side by
 |---|---|---|
 | `terraform/` | Cloudflare (DNS, Tunnel, Access, Workers, R2, rulesets, zone settings) | OpenTofu with state in S3, CD on merge |
 | `aws/` | The OpenTofu state bucket and the GitHub OIDC roles (`tfstate` account), plus the org-level SCP and permission set they rely on | By hand: `aws cloudformation deploy` with the `TfStateAdmin` SSO role |
-| `ansible/` | Host-level config on s1 / s2: restic backups, heartbeat timers, k3s bootstrap | By hand from the owner's machine on the tailnet; CI only runs `--syntax-check` |
+| `ansible/` | Host-level config on s1 / s2: restic backups, heartbeat timers, k3s bootstrap, the Volans library directory | By hand from the owner's machine on the tailnet; CI only runs `--syntax-check` |
 | `k8s/` | Workloads on the k3s cluster (s2 = server, s1 = agent) | ArgoCD syncs `k8s/apps/*` from `main` |
 | `tailscale/policy.hujson` | Tailnet ACL | `gitops-acl-action` (test on PR, apply on merge) |
 

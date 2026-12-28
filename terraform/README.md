@@ -11,7 +11,7 @@ State は AWS の S3 バケット `m1sk9-infra-tfstate-787175` (`ap-northeast-1`
 | [`cloudflare_dns_record.tf`](./cloudflare_dns_record.tf) | DNS レコード (Proton Mail，GitHub Pages，Bluesky / Discord の検証など) |
 | [`cloudflare_tunnel.tf`](./cloudflare_tunnel.tf) | k3s クラスタ向けの Cloudflare Tunnel (`argocd.m1sk9.dev`，`grafana.m1sk9.dev`，`wiki.m1sk9.dev`) |
 | [`cloudflare_tunnel_uppies.tf`](./cloudflare_tunnel_uppies.tf) | Uppies のホスト (AWS Lightsail) 向けの Cloudflare Tunnel．ステータスページ ([status.m1sk9.dev](https://status.m1sk9.dev)) と，push の送信先 (`status-next.m1sk9.dev`)．`/admin` と `/api` は 404 を返し，tailnet からだけ開く |
-| [`cloudflare_access.tf`](./cloudflare_access.tf) | Zero Trust Access (GitHub / Passkeys IdP，ArgoCD / Grafana の Access と OIDC，monitor 用と Grafana MCP 用の service token) |
+| [`cloudflare_access.tf`](./cloudflare_access.tf) | Zero Trust Access (GitHub / Passkeys IdP，ArgoCD / Grafana の Access と OIDC，Volans の Access (専用の policy，Passkey のみ)，monitor 用と Grafana MCP 用の service token) |
 | [`cloudflare_worker.tf`](./cloudflare_worker.tf) | Workers とそのカスタムドメイン・ルート．スクリプト本体は [`workers/`](./workers) にあります |
 | [`cloudflare_r2_bucket.tf`](./cloudflare_r2_bucket.tf) | R2 バケット (restic バックアップ用) |
 | [`cloudflare_ruleset.tf`](./cloudflare_ruleset.tf) | WAF カスタムルール |
@@ -60,6 +60,7 @@ Terraform が発行する値のうち，次のものは手作業で他のディ�
 
 - **heartbeat の URL** (`heartbeat_url_*`): Ansible の vault に格納します．詳細は [`ansible/README.md`](../ansible/README.md) を参照してください．
 - **Tunnel トークン・OIDC クライアント** (`k8s_tunnel_token`，`*_oidc_*`): SealedSecret として [`k8s/apps/`](../k8s/apps) 配下に格納します．
+- **Volans の AUD** (`volans_access_aud`): 秘密ではないので，Volans の Deployment の環境変数にそのまま書きます．
 - **Grafana MCP 用の service token** (`grafana_mcp_access_*`): 手元の `mise.local.toml` に書きます．詳細は [`docs/RESOURCE.md`](../docs/RESOURCE.md#claude-code-から使う-grafana-mcp) を参照してください．
 
 output は S3 の state から読みます．AWS IAM Identity Center で `TfStateRead` の権限を持つプロファイルにログインしてから実行してください．
