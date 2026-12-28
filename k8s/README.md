@@ -12,13 +12,14 @@ k3s クラスタ (server: s2，agent: s1) で動かすワークロードのマ�
 |---|---|
 | `argocd` | ArgoCD 自身．導入後は自分自身をこのディレクトリから管理する (application controller のメトリクスは ServiceMonitor で Prometheus が収集する) |
 | `sealed-secrets` | Sealed Secrets コントローラー |
-| `cloudflared` | Cloudflare Tunnel (ArgoCD / Grafana の入口) |
+| `cloudflared` | Cloudflare Tunnel (ArgoCD / Grafana / Otterwiki / Volans の入口) |
 | `monitoring` | kube-prometheus-stack (Prometheus，Grafana，node-exporter) |
 | `loki` | ログの保存 |
 | `alloy` | ログの収集 |
 | `blackbox-exporter` | 自宅回線の外形監視．HGW と Cloudflare / Google への ICMP，TCP の接続確立時間 (NTT 東日本の NGN 内の DNS と pixiv の画像サーバーを含む)，HTTP の応答時間，1 MB のダウンロード時間を IPv4 / IPv6 別々に計測する．ゲームサーバー (FF14) も `group: game` を付けて計測し，Internet Connectivity からは外している |
 | `babyrite`，`chime`，`honeypot`，`pythia` | 自作の Discord bot |
 | `otterwiki` | セルフホストの Wiki．[Otterwiki](https://github.com/redimp/otterwiki) で，ページは Git リポジトリ，ユーザー情報は SQLite に保存する．閲覧は公開で，編集は管理者が承認したアカウントだけ |
+| `volans` | 個人用のビューア ([Volans](https://github.com/m1sk9/Volans))．Cloudflare Access (Passkey) の内側だけで使う |
 
 ## サービスの追加
 
@@ -106,11 +107,12 @@ kubectl create secret generic <secret 名> --namespace <name> \
 | ノード | ラベル | ワークロード |
 |---|---|---|
 | s1 | `m1sk9.dev/pool=apps` | babyrite，chime，honeypot，pythia，Otterwiki |
-| s2 | `m1sk9.dev/pool=observability` | Prometheus，Grafana，Grafana Image Renderer，Loki，blackbox-exporter |
+| s2 | `m1sk9.dev/pool=observability` | Prometheus，Grafana，Grafana Image Renderer，Loki，blackbox-exporter，Volans |
 
 - ワークロードは，このラベルを使って `nodeSelector` で固定します．
 - Discord bot は s1 に固定しています (preferred ではありません)．s1 が切り離されたまま生きていると，s2 に再スケジュールされた Pod が旧 Pod と並んで動いてしまうためです．同じ理由で `strategy: Recreate` にしています．同じトークンでログインした 2 つのインスタンスは，すべてのメッセージに二重に返信します．
 - Otterwiki も s1 に固定しています．データを置く `local-path` の PVC が s1 のディスクにあるためです．Git リポジトリと SQLite を 2 つのインスタンスが同時に書かないよう `strategy: Recreate` にしています．
+- Volans は s2 に固定しています．読み込むファイルと `local-path` の PVC が s2 のディスクにあるためです．SQLite を使うので，これも `strategy: Recreate` です．平文の HTTP で待ち受けますが，cloudflared も s2 にあるので，通信はノードの外に出ません．
 - メトリクスとログの収集は DaemonSet で，`nodeSelector` を付けずに両ノードで動かします．
 - blackbox-exporter は `hostNetwork` で動かします．Pod ネットワーク (flannel) は IPv4 だけで，Pod の中からは IPv6 を測れないためです．ホストのポート 9115 を使うので，古い Pod を先に止めるよう `maxSurge: 0` / `maxUnavailable: 1` にしています．
 - ArgoCD と cloudflared は，k3s が自動で付ける `node-role.kubernetes.io/control-plane` で k3s server (s2) に固定します．s1 の OS を再インストールしている間も止まらないようにするためです．
@@ -124,8 +126,13 @@ Prometheus と Loki の PVC はバックアップしていません．メトリ�
 
 Otterwiki の PVC (`otterwiki-data`) は，Wiki の本文 (Git リポジトリ) とユーザー情報 (SQLite) なのでバックアップしています．手順は [`ansible/`](../ansible/README.md#otterwiki) を参照してください．
 
+Volans が読むファイルは PVC ではなく，s2 の `/srv/volans/library` を `hostPath` で読み取り専用にマウントしています．PVC に置くと，ArgoCD の `prune` でアプリと一緒に消えるためです．ディレクトリは [`ansible/`](../ansible/README.md) の `volans.yml` で作ります．PVC (`volans-data`) にあるのは索引・表紙・閲覧位置だけなので，どちらもバックアップしていません．
+
 ## アクセス
 
 - Prometheus や Loki など，クラスタ内でしか使わないコンポーネントには Tailscale 経由でのみアクセスできます．
 - Otterwiki (`wiki.m1sk9.dev`) は Cloudflare Tunnel で公開しており，Access は掛けていません．閲覧は誰でもでき，編集は Otterwiki のログインが必要です．新規登録は閉じています (`DISABLE_REGISTRATION`)．Tunnel と DNS は [`terraform/`](../terraform/README.md) で管理しています．
 - ArgoCD (`argocd.m1sk9.dev`) と Grafana (`grafana.m1sk9.dev`) は他の管理者も使います．そのため Cloudflare Tunnel を通し，Cloudflare Access (Passkey) で保護しています．さらに各アプリは Access を OIDC プロバイダーとして使い，ログインしたメールアドレスからロールを決めています．Tunnel と Access は [`terraform/`](../terraform/README.md) で管理しています．
+- Volans (`volans.m1sk9.dev`) は Cloudflare Access で `me@m1sk9.dev` の Passkey だけを許可しています．policy は ArgoCD / Grafana の管理者用とは別です．次の 2 つで，Access を通らない経路も塞いでいます．
+  - Volans 自身が，すべてのリクエストで Access の token を検証します (`/healthz` を除く)．`VOLANS_ACCESS_AUD` は Terraform の出力 `volans_access_aud` です．Access の Application を作り直すと値が変わり，書き換えるまで全員が 403 になります．
+  - NetworkPolicy で，cloudflared の Pod からの接続だけを許可します．

@@ -31,7 +31,8 @@ k8s
 │   ├── monitoring
 │   ├── otterwiki
 │   ├── pythia
-│   └── sealed-secrets
+│   ├── sealed-secrets
+│   └── volans
 ├── bootstrap
 │   ├── root.yaml
 │   └── sealed-secrets-cert.pem
