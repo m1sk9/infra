@@ -23,3 +23,35 @@ resource "cloudflare_ruleset" "waf_custom" {
     },
   ]
 }
+
+# Configuration rules (zone entrypoint of http_config_settings).
+#
+# Web Analytics (cloudflare_web_analytics_site.portfolio) is installed for the
+# whole zone and would add its beacon to the viewer's pages. Why not a Web
+# Analytics rule: the Free plan allows none of them.
+#
+# JavaScript Detections cannot be switched off while Bot Fight Mode is on. Volans
+# opts out by itself with `Cache-Control: no-transform`, which Cloudflare honours.
+resource "cloudflare_ruleset" "config_settings" {
+  zone_id     = local.cloudflare_zone_id
+  name        = "default"
+  description = "Zone-level configuration rules"
+  kind        = "zone"
+  phase       = "http_config_settings"
+
+  rules = [
+    {
+      ref         = "volans_no_injection"
+      description = "Inject nothing into the pages of Volans"
+      expression  = "(http.host eq \"volans.m1sk9.dev\")"
+      action      = "set_config"
+      action_parameters = {
+        disable_rum       = true
+        disable_zaraz     = true
+        email_obfuscation = false
+        rocket_loader     = false
+      }
+      enabled = true
+    },
+  ]
+}

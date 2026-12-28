@@ -14,7 +14,7 @@ State は AWS の S3 バケット `m1sk9-infra-tfstate-787175` (`ap-northeast-1`
 | [`cloudflare_access.tf`](./cloudflare_access.tf) | Zero Trust Access (GitHub / Passkeys IdP，ArgoCD / Grafana の Access と OIDC，monitor 用と Grafana MCP 用の service token) |
 | [`cloudflare_worker.tf`](./cloudflare_worker.tf) | Workers とそのカスタムドメイン・ルート．スクリプト本体は [`workers/`](./workers) にあります |
 | [`cloudflare_r2_bucket.tf`](./cloudflare_r2_bucket.tf) | R2 バケット (restic バックアップ用) |
-| [`cloudflare_ruleset.tf`](./cloudflare_ruleset.tf) | WAF カスタムルール |
+| [`cloudflare_ruleset.tf`](./cloudflare_ruleset.tf) | WAF カスタムルールと，Volans のページにスクリプトを差し込ませない Configuration Rules |
 | [`cloudflare_zone_setting.tf`](./cloudflare_zone_setting.tf) | ゾーン設定 (SSL，HSTS，最小 TLS バージョンなど) |
 | [`cloudflare_bot_management.tf`](./cloudflare_bot_management.tf) | Bot Fight Mode |
 | [`cloudflare_web_analytics.tf`](./cloudflare_web_analytics.tf) | Web Analytics |
@@ -52,7 +52,7 @@ tofu validate
 Cloudflare の token は，plan 用と apply 用で同じ範囲の権限 (Read / Edit) を持たせます．
 
 - Account: Workers Scripts，Workers R2 Storage，Cloudflare Tunnel，Access: Apps and Policies，Access: Organizations, Identity Providers, and Groups，Access: Service Tokens，Account Settings (Web Analytics)
-- Zone (`m1sk9.dev`): Zone (Read)，DNS，Zone Settings，Zone WAF，Bot Management，Workers Routes
+- Zone (`m1sk9.dev`): Zone (Read)，DNS，Zone Settings，Zone WAF，Config Rules，Bot Management，Workers Routes
 
 ## 他ディレクトリとの受け渡し
 
