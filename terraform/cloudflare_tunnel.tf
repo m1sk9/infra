@@ -1,4 +1,4 @@
-# Cloudflare Tunnel for the k3s cluster (ArgoCD, Grafana and Otterwiki)
+# Cloudflare Tunnel for the k3s cluster (ArgoCD, Grafana, Otterwiki and Volans)
 #
 # Unlike the s1 tunnel, the connector is a Deployment inside the cluster, so the
 # ingress targets are Service DNS names. All apps are plain HTTP behind the
@@ -15,6 +15,11 @@ resource "cloudflare_zero_trust_tunnel_cloudflared" "k8s" {
 resource "cloudflare_zero_trust_tunnel_cloudflared_config" "k8s" {
   account_id = local.cloudflare_account_id
   tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.k8s.id
+
+  # A hostname without its own Access application is public, so the route to
+  # Volans must not exist before the application does.
+  depends_on = [cloudflare_zero_trust_access_application.volans]
+
   config = {
     ingress = [
       {
@@ -30,6 +35,10 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "k8s" {
       {
         hostname = "wiki.m1sk9.dev"
         service  = "http://otterwiki.otterwiki.svc.cluster.local:80"
+      },
+      {
+        hostname = "volans.m1sk9.dev"
+        service  = "http://volans.volans.svc.cluster.local:80"
       },
       {
         service = "http_status:404"
@@ -69,4 +78,18 @@ resource "cloudflare_dns_record" "wiki" {
   ttl     = 1
   proxied = true
   comment = "Cloudflare Tunnel - Otterwiki (k8s)"
+}
+
+# DNS Record for Volans
+resource "cloudflare_dns_record" "volans" {
+  zone_id = local.cloudflare_zone_id
+  name    = "volans"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.k8s.id}.cfargotunnel.com"
+  type    = "CNAME"
+  ttl     = 1
+  proxied = true
+  comment = "Cloudflare Tunnel - Volans (k8s)"
+
+  # Same reason as the tunnel route above.
+  depends_on = [cloudflare_zero_trust_access_application.volans]
 }
