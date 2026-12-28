@@ -67,6 +67,13 @@ output "grafana_oidc_client_secret" {
   sensitive   = true
 }
 
+# Volans (copied into its Deployment by hand; an audience tag is not a secret)
+
+output "volans_access_aud" {
+  description = "Audience (AUD) tag of the Volans Access application"
+  value       = cloudflare_zero_trust_access_application.volans.aud
+}
+
 # Grafana MCP server (read into mise.local.toml on the workstation)
 
 output "grafana_mcp_access_client_id" {
