@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: app
-          image: ghcr.io/m1sk9/volans:v0.3.0
+          image: ghcr.io/m1sk9/volans:v0.4.0
           args:
             - --listen
             - 0.0.0.0:4870
